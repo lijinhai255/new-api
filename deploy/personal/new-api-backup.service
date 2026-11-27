@@ -5,5 +5,5 @@ After=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/opt/new-api/backup.sh
+ExecStart=/bin/bash /opt/new-api/backup.sh
 UMask=0077

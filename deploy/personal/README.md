@@ -25,6 +25,21 @@ Run `backup.sh` before upgrades; use a fixed version and digest for the next ima
 
 ## Backups and acceptance
 
-Install `backup.sh` under `/opt/new-api` and run it daily with a systemd timer. It retains fourteen days of database dumps and protected configuration on the same server. These backups do not survive loss of this server; copy encrypted backups elsewhere if that is required.
+Install `backup.sh` under `/opt/new-api` and install the supplied systemd service and timer. Run `systemctl daemon-reload`, `systemctl enable --now new-api-backup.timer` and `systemctl start new-api-backup.service`. Confirm the service finishes successfully. Each completed run publishes a protected directory under `/opt/new-api/backups/new-api-YYYYMMDDTHHMMSSZ/` containing `database.dump` and its matching `config.tar.gz`. The daily job retains completed backups and application log files for fourteen days on the same server. Host loss requires an off-server backup.
 
-Validate a dump by restoring it into a disposable PostgreSQL database using `pg_restore --no-owner` and comparing table counts. Never run a restore over the document database. Initial acceptance requires a healthy service, setup complete, PostgreSQL selected, disabled public registration, unauthenticated relay rejection, persistence across restart, and a successful isolated restore. Real model generation acceptance requires an actual configured provider; fixture tests are not a substitute.
+For a recovery drill, select a completed backup and extract its configuration only into a protected scratch directory. Create a fresh disposable database owned by `new_api`. The following example assumes a PostgreSQL client connected to the same cluster and a login authorized to assume the gateway role. Set `BACKUP_DIR` to the selected directory. Use a unique disposable database name if `new_api_restore_check` already exists.
+
+```sh
+createdb --owner=new_api new_api_restore_check &&
+pg_restore --exit-on-error --no-owner --role=new_api --dbname=new_api_restore_check "${BACKUP_DIR:?}/database.dump" &&
+psql -X -v ON_ERROR_STOP=1 --dbname=new_api_restore_check <<'SQL'
+SET ROLE new_api;
+SELECT count(*) FROM users;
+SELECT count(*) FROM tokens WHERE name = 'miaoma-docs';
+BEGIN;
+UPDATE users SET username = username WHERE id = (SELECT min(id) FROM users) RETURNING id;
+ROLLBACK;
+SQL
+```
+
+Compare the restored counts with those at backup time and confirm the update returned one user ID. After inspection, drop only the disposable database created for this drill. Initial acceptance also requires a healthy service, setup complete, PostgreSQL selected, disabled public registration, unauthenticated relay rejection, and persistence across restart. A real model generation check requires an actual configured provider.
