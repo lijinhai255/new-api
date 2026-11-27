@@ -51,6 +51,7 @@ import type { PricingModel } from '@/features/pricing/types'
 import fr from '@/i18n/locales/fr.json'
 import zhCN from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
+import { Route as ModelsRoute } from '@/routes/_authenticated/models/$section'
 import { useAuthStore } from '@/stores/auth-store'
 import {
   DEFAULT_CURRENCY_CONFIG,
@@ -167,6 +168,7 @@ async function renderList(
   const models = createRoute({
     getParentRoute: () => authenticated,
     path: 'models/$section',
+    validateSearch: ModelsRoute.options.validateSearch,
     component: Page,
   })
   const router = createRouter({
@@ -353,7 +355,7 @@ it('keeps prices and channel explanations readable in the mobile card and detail
     ...originalMatchMedia(query),
     matches: query === '(max-width: 640px)',
   }))
-  await renderList([metadata], {
+  await renderList([{ ...metadata, capabilities: ['speech_generation'] }], {
     pricing: [
       {
         model_name: metadata.model_name,
@@ -373,6 +375,10 @@ it('keeps prices and channel explanations readable in the mobile card and detail
   expect(screen.getByText('Channels 0 · Groups 0')).toHaveClass(
     'whitespace-normal'
   )
+  expect(
+    screen.getByText('Model capabilities', { selector: 'div' })
+  ).toBeVisible()
+  expect(screen.getByText('Speech generation')).toBeVisible()
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'catalog-only' }))
   await user.click(screen.getByRole('tab', { name: 'Channels and groups' }))
@@ -803,6 +809,58 @@ it('keeps all columns while collapsing tags and connection counts', async () => 
   await userEvent.click(screen.getByRole('button', { name: 'Show all tags' }))
   expect(await screen.findByText('Files')).toBeVisible()
   expect(screen.getByText('Vision')).toBeVisible()
+})
+
+it('displays classified and unclassified models separately from ordinary tags', async () => {
+  const classified: Model = {
+    ...metadata,
+    capabilities: ['image_generation', 'video_generation'],
+    tags: 'Tools',
+  }
+  await renderList([classified, channel])
+  expect(
+    screen.getByRole('columnheader', { name: 'Model capabilities' })
+  ).toBeVisible()
+  expect(screen.getByText('Image generation')).toBeVisible()
+  expect(screen.getByText('Video generation')).toBeVisible()
+  expect(screen.getByText('Unclassified')).toBeVisible()
+  expect(screen.getByRole('columnheader', { name: 'Tags' })).toBeVisible()
+  expect(screen.getByText('Tools')).toBeVisible()
+})
+
+it('restores multiple capabilities from the URL, sends CSV, and resets pagination on filter changes', async () => {
+  const { get, router } = await renderList([channel], {
+    initialUrl:
+      '/models/metadata?page=3&capabilities=%5B%22image_generation%22%5D',
+    total: 100,
+  })
+  expect(get).toHaveBeenCalledWith('/api/models/search', {
+    params: expect.objectContaining({ capabilities: 'image_generation', p: 3 }),
+  })
+  const user = userEvent.setup()
+  await user.click(
+    screen.getByRole('button', { name: /Model capabilities.*Image generation/ })
+  )
+  await user.click(screen.getByRole('option', { name: 'Video generation' }))
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith('/api/models/search', {
+      params: expect.objectContaining({
+        capabilities: 'image_generation,video_generation',
+        p: 1,
+      }),
+    })
+  )
+  expect(router.state.location.search).toMatchObject({
+    capabilities: ['image_generation', 'video_generation'],
+  })
+  expect(router.state.location.search).not.toHaveProperty('page')
+  await user.click(screen.getByRole('option', { name: 'Clear filters' }))
+  await waitFor(() =>
+    expect(router.state.location.search).not.toHaveProperty('capabilities')
+  )
+  expect(get).toHaveBeenCalledWith('/api/models/', {
+    params: expect.objectContaining({ p: 1 }),
+  })
 })
 
 it('keeps an active visibility filter when its server result is empty', async () => {

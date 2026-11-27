@@ -18,13 +18,39 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
 
-import type { NameRule, ModelStatus, SyncSource } from './types'
+import type {
+  ModelCapability,
+  NameRule,
+  ModelStatus,
+  SyncSource,
+} from './types'
 
 // ============================================================================
 // Pagination
 // ============================================================================
 
 export const DEFAULT_PAGE_SIZE = 20
+
+export function getModelCapabilityLabels(
+  t: TFunction
+): Record<ModelCapability, string> {
+  return {
+    text_generation: t('Text generation'),
+    image_understanding: t('Image understanding'),
+    image_generation: t('Image generation'),
+    video_understanding: t('Video understanding'),
+    video_generation: t('Video generation'),
+    speech_recognition: t('Speech recognition'),
+    speech_generation: t('Speech generation'),
+  }
+}
+
+export function getModelCapabilityOptions(t: TFunction) {
+  return Object.entries(getModelCapabilityLabels(t)).map(([value, label]) => ({
+    value,
+    label,
+  }))
+}
 
 // ============================================================================
 // Name Rule Options

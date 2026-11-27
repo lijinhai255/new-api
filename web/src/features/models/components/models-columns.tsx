@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { BadgeListCell, TruncatedCell } from '@/components/data-table'
-import { StatusBadge } from '@/components/status-badge'
+import { StatusBadge, StatusBadgeList } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -39,7 +39,7 @@ import { ModelPriceCell } from '@/features/pricing/components/model-price-cell'
 import { formatTimestampToDate } from '@/lib/format'
 import { getLobeIcon } from '@/lib/lobe-icon'
 
-import { getNameRuleConfig } from '../constants'
+import { getModelCapabilityLabels, getNameRuleConfig } from '../constants'
 import { parseModelTags, formatEndpointsDisplay } from '../lib'
 import { getModelChannelState } from '../lib/model-utils'
 import type { Model, Vendor } from '../types'
@@ -69,6 +69,7 @@ export function useModelsColumns(
   )
   return useMemo<ColumnDef<Model>[]>(() => {
     const rules = getNameRuleConfig(t)
+    const capabilityLabels = getModelCapabilityLabels(t)
     return [
       {
         id: 'select',
@@ -242,6 +243,32 @@ export function useModelsColumns(
             </div>
           )
         },
+      },
+      {
+        accessorKey: 'capabilities',
+        header: t('Model capabilities'),
+        size: 220,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <StatusBadgeList
+            className='flex-wrap'
+            items={row.original.capabilities ?? []}
+            max={Object.keys(capabilityLabels).length}
+            empty={
+              <span className='text-muted-foreground text-xs'>
+                {t('Unclassified')}
+              </span>
+            }
+            getKey={(capability) => capability}
+            renderItem={(capability) => (
+              <StatusBadge
+                label={capabilityLabels[capability] ?? capability}
+                variant='neutral'
+                copyable={false}
+              />
+            )}
+          />
+        ),
       },
       {
         accessorKey: 'tags',

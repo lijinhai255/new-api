@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,15 +32,25 @@ func listModelsMeta(c *gin.Context, keyword, vendor string) {
 		return
 	}
 
+	var capabilities model.ModelCapabilities
+	if requested := c.Query("capabilities"); requested != "" {
+		var err error
+		capabilities, err = model.ModelCapabilities(strings.Split(requested, ",")).Normalize()
+		if err != nil {
+			common.ApiErrorStatus(c, http.StatusBadRequest, err)
+			return
+		}
+	}
+
 	pageInfo := common.GetPageQuery(c)
-	if squareState != "" && (pageInfo.GetPage() < 1 || pageInfo.GetPageSize() < 1) {
+	filterEnriched := squareState != "" || len(capabilities) > 0
+	if filterEnriched && (pageInfo.GetPage() < 1 || pageInfo.GetPageSize() < 1) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid pagination"})
 		return
 	}
 	offset, limit := pageInfo.GetStartIdx(), pageInfo.GetPageSize()
-	if squareState != "" {
-		// Visibility depends on live channels and metadata rules. Filter the
-		// enriched candidate set before counting and paginating the results.
+	if filterEnriched {
+		// Filter the enriched candidate set before counting and paginating.
 		offset, limit = 0, -1
 	}
 	search := model.SearchModels
@@ -55,12 +66,18 @@ func listModelsMeta(c *gin.Context, keyword, vendor string) {
 		common.ApiError(c, err)
 		return
 	}
-	if squareState != "" {
+	if filterEnriched {
 		filtered := make([]*model.Model, 0, len(modelsMeta))
 		for _, metadata := range modelsMeta {
-			if metadata.SquareState == squareState {
-				filtered = append(filtered, metadata)
+			if squareState != "" && metadata.SquareState != squareState {
+				continue
 			}
+			if len(capabilities) > 0 && !slices.ContainsFunc(capabilities, func(value string) bool {
+				return slices.Contains(metadata.Capabilities, value)
+			}) {
+				continue
+			}
+			filtered = append(filtered, metadata)
 		}
 		total = int64(len(filtered))
 		start := len(filtered)
@@ -156,11 +173,10 @@ func UpdateModelMeta(c *gin.Context) {
 			return
 		}
 		// 只更新状态，防止误清空其他字段
-		if err := model.DB.Model(&model.Model{}).Where("id = ?", m.Id).Update("status", m.Status).Error; err != nil {
+		if err := m.UpdateStatus(); err != nil {
 			common.ApiError(c, err)
 			return
 		}
-		model.BumpSyncTopic(model.SyncTopicModels)
 	} else {
 		if strings.TrimSpace(m.ModelName) == "" {
 			common.ApiErrorT(c, "Model name cannot be empty")

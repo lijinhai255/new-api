@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,20 +33,64 @@ type BoundChannel struct {
 	Type int    `json:"type"`
 }
 
+// ModelCapabilities is stored as a JSON array. A nil value distinguishes an
+// omitted update or a legacy NULL row from an explicit empty array.
+type ModelCapabilities []string
+
+func (values ModelCapabilities) Normalize() (ModelCapabilities, error) {
+	if values == nil {
+		return nil, nil
+	}
+	normalized := make(ModelCapabilities, 0, len(values))
+	for _, value := range values {
+		switch value {
+		case "text_generation", "image_understanding", "image_generation",
+			"video_understanding", "video_generation", "speech_recognition", "speech_generation":
+			if !slices.Contains(normalized, value) {
+				normalized = append(normalized, value)
+			}
+		default:
+			return nil, common.NewMessage("Invalid model capabilities")
+		}
+	}
+	return normalized, nil
+}
+
+func (values *ModelCapabilities) UnmarshalJSON(data []byte) error {
+	var decoded []string
+	if err := common.Unmarshal(data, &decoded); err != nil || decoded == nil {
+		return common.NewMessage("Invalid model capabilities")
+	}
+	normalized, err := ModelCapabilities(decoded).Normalize()
+	if err != nil {
+		return err
+	}
+	*values = normalized
+	return nil
+}
+
+func (values ModelCapabilities) MarshalJSON() ([]byte, error) {
+	if values == nil {
+		return []byte("[]"), nil
+	}
+	return common.Marshal([]string(values))
+}
+
 type Model struct {
-	Id                 int            `json:"id"`
-	ModelName          string         `json:"model_name" gorm:"size:128;not null;uniqueIndex:uk_model_name_delete_at,priority:1"`
-	Description        string         `json:"description,omitempty" gorm:"type:text"`
-	Icon               string         `json:"icon,omitempty" gorm:"type:varchar(128)"`
-	Tags               string         `json:"tags,omitempty" gorm:"type:varchar(255)"`
-	VendorID           int            `json:"vendor_id,omitempty" gorm:"index"`
-	Endpoints          string         `json:"endpoints,omitempty" gorm:"type:text"`
-	SupportedEndpoints []string       `json:"supported_endpoints,omitempty" gorm:"-"`
-	Status             int            `json:"status" gorm:"default:1"`
-	SyncOfficial       int            `json:"sync_official" gorm:"default:1"`
-	CreatedTime        int64          `json:"created_time" gorm:"bigint"`
-	UpdatedTime        int64          `json:"updated_time" gorm:"bigint"`
-	DeletedAt          gorm.DeletedAt `json:"-" gorm:"index;uniqueIndex:uk_model_name_delete_at,priority:2"`
+	Id                 int               `json:"id"`
+	ModelName          string            `json:"model_name" gorm:"size:128;not null;uniqueIndex:uk_model_name_delete_at,priority:1"`
+	Description        string            `json:"description,omitempty" gorm:"type:text"`
+	Icon               string            `json:"icon,omitempty" gorm:"type:varchar(128)"`
+	Tags               string            `json:"tags,omitempty" gorm:"type:varchar(255)"`
+	Capabilities       ModelCapabilities `json:"capabilities" gorm:"type:text;serializer:json"`
+	VendorID           int               `json:"vendor_id,omitempty" gorm:"index"`
+	Endpoints          string            `json:"endpoints,omitempty" gorm:"type:text"`
+	SupportedEndpoints []string          `json:"supported_endpoints,omitempty" gorm:"-"`
+	Status             int               `json:"status" gorm:"default:1"`
+	SyncOfficial       int               `json:"sync_official" gorm:"default:1"`
+	CreatedTime        int64             `json:"created_time" gorm:"bigint"`
+	UpdatedTime        int64             `json:"updated_time" gorm:"bigint"`
+	DeletedAt          gorm.DeletedAt    `json:"-" gorm:"index;uniqueIndex:uk_model_name_delete_at,priority:2"`
 
 	BoundChannels []BoundChannel `json:"bound_channels,omitempty" gorm:"-"`
 	EnableGroups  []string       `json:"enable_groups,omitempty" gorm:"-"`
@@ -234,6 +279,11 @@ func SearchModelsWithChannels(keyword, vendor, status, syncOfficial string, offs
 }
 
 func (mi *Model) Insert() error {
+	capabilities, err := mi.Capabilities.Normalize()
+	if err != nil {
+		return err
+	}
+	mi.Capabilities = capabilities
 	return metadataTransaction(func(tx *gorm.DB) error {
 		if err := validateModelVendor(tx, mi.VendorID); err != nil {
 			return err
@@ -259,14 +309,46 @@ func IsModelNameDuplicated(id int, name string) (bool, error) {
 }
 
 func (mi *Model) Update() error {
+	capabilities, err := mi.Capabilities.Normalize()
+	if err != nil {
+		return err
+	}
+	mi.Capabilities = capabilities
 	return metadataTransaction(func(tx *gorm.DB) error {
 		if err := validateModelVendor(tx, mi.VendorID); err != nil {
 			return err
 		}
 		mi.UpdatedTime = common.GetTimestamp()
-		return tx.Model(&Model{}).Where("id = ?", mi.Id).
-			Select("model_name", "description", "icon", "tags", "vendor_id", "endpoints", "status", "sync_official", "name_rule", "updated_time").Updates(mi).Error
+		fields := []string{"model_name", "description", "icon", "tags", "vendor_id", "endpoints", "status", "sync_official", "name_rule", "updated_time"}
+		if mi.Capabilities != nil {
+			fields = append(fields, "capabilities")
+		}
+		if err := tx.Model(&Model{}).Where("id = ?", mi.Id).Select(fields).Updates(mi).Error; err != nil {
+			return err
+		}
+		if mi.Capabilities == nil {
+			return mi.loadCapabilities(tx)
+		}
+		return nil
 	})
+}
+
+func (mi *Model) UpdateStatus() error {
+	return metadataTransaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&Model{}).Where("id = ?", mi.Id).Update("status", mi.Status).Error; err != nil {
+			return err
+		}
+		return mi.loadCapabilities(tx)
+	})
+}
+
+func (mi *Model) loadCapabilities(tx *gorm.DB) error {
+	var stored Model
+	if err := tx.Select("capabilities").Find(&stored, mi.Id).Error; err != nil {
+		return err
+	}
+	mi.Capabilities = stored.Capabilities
+	return nil
 }
 
 func (mi *Model) Delete() error {

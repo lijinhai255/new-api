@@ -32,7 +32,7 @@ import {
 } from '@/lib/server-error-message'
 
 import { getModels, searchModels, getVendors } from '../api'
-import { DEFAULT_PAGE_SIZE } from '../constants'
+import { DEFAULT_PAGE_SIZE, getModelCapabilityOptions } from '../constants'
 import { modelsQueryKeys, vendorsQueryKeys } from '../lib'
 import type { ModelSquareState } from '../types'
 import { DataTableBulkActions } from './data-table-bulk-actions'
@@ -66,6 +66,7 @@ export function ModelsTable() {
     columnFilters: [
       { columnId: 'status', searchKey: 'status', type: 'array' },
       { columnId: 'square_state', searchKey: 'square_state', type: 'array' },
+      { columnId: 'capabilities', searchKey: 'capabilities', type: 'array' },
       { columnId: 'vendor_id', searchKey: 'vendor', type: 'array' },
       { columnId: 'sync_official', searchKey: 'sync', type: 'array' },
     ],
@@ -79,6 +80,12 @@ export function ModelsTable() {
       | ModelSquareState[]
       | undefined
   )?.[0]
+  const capabilities =
+    (
+      columnFilters.find((f) => f.id === 'capabilities')?.value as
+        | string[]
+        | undefined
+    )?.join(',') || undefined
   const vendorFilter =
     (columnFilters.find((f) => f.id === 'vendor_id')?.value as string[]) || []
   const syncFilter =
@@ -126,6 +133,7 @@ export function ModelsTable() {
     activeVendorFilter ||
     statusFilterValue ||
     squareState ||
+    capabilities ||
     syncFilterValue
   )
 
@@ -138,6 +146,7 @@ export function ModelsTable() {
       vendor: activeVendorFilter,
       status: statusFilterValue,
       square_state: squareState,
+      capabilities,
       sync_official: syncFilterValue,
       p: pagination.pageIndex + 1,
       page_size: pagination.pageSize,
@@ -151,6 +160,7 @@ export function ModelsTable() {
             vendor: activeVendorFilter,
             status: statusFilterValue,
             square_state: squareState,
+            capabilities,
             sync_official: syncFilterValue,
             p: pagination.pageIndex + 1,
             page_size: pagination.pageSize,
@@ -276,6 +286,11 @@ export function ModelsTable() {
               { label: t('Partly shown'), value: 'partial' },
             ],
             singleSelect: true,
+          },
+          {
+            columnId: 'capabilities',
+            title: t('Model capabilities'),
+            options: getModelCapabilityOptions(t),
           },
           {
             columnId: 'vendor_id',

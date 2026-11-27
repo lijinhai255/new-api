@@ -293,6 +293,70 @@ describe('model pricing entry', () => {
 })
 
 describe('metadata editing', () => {
+  it('loads capabilities from detail and saves both multi-value and cleared selections', async () => {
+    let capabilities = ['text_generation']
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/api/models/7') {
+        return { data: { success: true, data: { ...model, capabilities } } }
+      }
+      return { data: { success: true, data: { items: [] } } }
+    })
+    const put = vi
+      .spyOn(api, 'put')
+      .mockImplementation(async (_url, values) => {
+        capabilities = (values as { capabilities: string[] }).capabilities
+        return { data: { success: true, data: { ...model, capabilities } } }
+      })
+    const client = renderModelActions(model, 10)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const input = await screen.findByRole('combobox', {
+      name: 'Model capabilities',
+    })
+    expect(await screen.findByText('Text generation')).toBeVisible()
+    await user.click(screen.getByText('Model capabilities'))
+    expect(input).toHaveFocus()
+    await user.type(input, 'Image generation')
+    const imageOption = await screen.findByRole('option', {
+      name: 'Image generation',
+    })
+    await user.keyboard('{ArrowDown}')
+    expect(input).toHaveAttribute('aria-activedescendant', imageOption.id)
+    await user.keyboard('{Enter}')
+    expect(screen.getByText('Image generation')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Save metadata' }))
+    await waitFor(() =>
+      expect(put).toHaveBeenLastCalledWith(
+        '/api/models/',
+        expect.objectContaining({
+          capabilities: ['text_generation', 'image_generation'],
+        }),
+        expect.anything()
+      )
+    )
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    const reloaded = await screen.findByRole('combobox', {
+      name: 'Model capabilities',
+    })
+    expect(await screen.findByText('Image generation')).toBeVisible()
+    await user.click(reloaded)
+    for (const name of ['Text generation', 'Image generation']) {
+      const option = screen.getByRole('option', { name })
+      expect(option).toHaveAttribute('aria-selected', 'true')
+      await user.click(option)
+    }
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Save metadata' }))
+    await waitFor(() =>
+      expect(put).toHaveBeenLastCalledWith(
+        '/api/models/',
+        expect.objectContaining({ capabilities: [] }),
+        expect.anything()
+      )
+    )
+    client.clear()
+  })
+
   it.each([
     {
       name: 'business rejection',

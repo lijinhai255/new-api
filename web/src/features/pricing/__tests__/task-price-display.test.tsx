@@ -22,6 +22,7 @@ import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import zhCN from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 import {
   DEFAULT_CURRENCY_CONFIG,
@@ -642,6 +643,19 @@ function renderModelDetails(target: PricingModel) {
     </QueryClientProvider>
   )
 }
+
+it('shows translated capabilities supplied by the public model catalog', async () => {
+  renderModelDetails({
+    ...model,
+    capabilities: ['image_generation', 'video_generation'],
+  })
+  expect(screen.getByText('Image generation')).toBeVisible()
+  expect(screen.getByText('Video generation')).toBeVisible()
+  i18next.addResourceBundle('zhCN', 'translation', zhCN.translation, true, true)
+  await act(() => i18next.changeLanguage('zhCN'))
+  expect(screen.getByText('图像生成')).toBeVisible()
+  expect(screen.getByText('视频生成')).toBeVisible()
+})
 
 it('shows the chat token price beside a plugin that cannot use it when ordinary requests still pay it', async () => {
   renderModelDetails({

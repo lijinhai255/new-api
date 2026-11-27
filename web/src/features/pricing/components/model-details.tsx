@@ -48,6 +48,8 @@ import {
 } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { getModelCapabilityLabels } from '@/features/models/constants'
+import type { ModelCapability } from '@/features/models/types'
 import { getPerfMetrics } from '@/features/performance-metrics/api'
 import {
   formatLatency,
@@ -99,12 +101,7 @@ import {
   taskTierConditions,
   pricingDisplayFallbackKey,
 } from '../lib/task-price-display'
-import type {
-  ModelCapability,
-  PriceType,
-  PricingModel,
-  TokenUnit,
-} from '../types'
+import type { PriceType, PricingModel, TokenUnit } from '../types'
 import { DynamicPricingBreakdown } from './dynamic-pricing-breakdown'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { ModelDetailsApi } from './model-details-api'
@@ -188,7 +185,7 @@ function UnconfiguredTaskPricingNotice(props: { model: PricingModel }) {
   )
 }
 
-const CAPABILITY_LABEL_KEYS: Record<ModelCapability, string> = {
+const LEGACY_CAPABILITY_LABEL_KEYS: Record<string, string> = {
   function_calling: 'Function calling',
   streaming: 'Streaming',
   vision: 'Vision',
@@ -460,6 +457,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
 
 function ModelBackendSignalsSection(props: { model: PricingModel }) {
   const { t } = useTranslation()
+  const capabilityLabels = getModelCapabilityLabels(t)
   const capabilities = normalizeCatalogItems(props.model.capabilities)
   const inputModalities = normalizeCatalogItems(props.model.input_modalities)
   const outputModalities = normalizeCatalogItems(props.model.output_modalities)
@@ -480,11 +478,10 @@ function ModelBackendSignalsSection(props: { model: PricingModel }) {
       <div className='grid gap-3 rounded-xl border p-3 @2xl/details:grid-cols-[minmax(0,1.5fr)_minmax(260px,1fr)]'>
         {capabilities.length > 0 ? (
           <CatalogPillList
-            items={capabilities.map((capability) =>
-              t(
-                CAPABILITY_LABEL_KEYS[capability as ModelCapability] ??
-                  capability
-              )
+            items={capabilities.map(
+              (capability) =>
+                capabilityLabels[capability as ModelCapability] ??
+                t(LEGACY_CAPABILITY_LABEL_KEYS[capability] ?? capability)
             )}
           />
         ) : (

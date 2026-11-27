@@ -24,6 +24,7 @@ import {
   MODELS_SECTION_IDS,
   MODELS_DEFAULT_SECTION,
 } from '@/features/models/section-registry'
+import { modelCapabilitySchema } from '@/features/models/types'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -41,6 +42,7 @@ const modelsSearchSchema = z.object({
     .array(z.enum(['visible', 'unavailable', 'hidden', 'partial']))
     .optional()
     .catch([]),
+  capabilities: z.array(modelCapabilitySchema).optional().catch([]),
   sync: z.array(z.string()).optional().catch([]),
   dPage: z.number().optional().catch(1),
   dPageSize: z.number().optional().catch(10),

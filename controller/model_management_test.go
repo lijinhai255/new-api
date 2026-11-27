@@ -21,6 +21,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
@@ -61,10 +62,11 @@ func modelManagementDB(t *testing.T, kind, dsn string) *gorm.DB {
 	}
 	t.Setenv("SQL_DSN", isolatedDSN)
 	t.Setenv("LOG_SQL_DSN", "")
+	require.NoError(t, database.AutoMigrate(&model.Option{}))
 	require.NoError(t, model.InitDB())
 	database = model.DB
 	model.LOG_DB = database
-	require.NoError(t, database.AutoMigrate(&model.Model{}, &model.Vendor{}, &model.Channel{}, &model.Ability{}, &model.Option{}, &model.User{}, &model.AuditLog{}))
+	require.NoError(t, database.AutoMigrate(&model.Model{}, &model.Vendor{}, &model.Channel{}, &model.Ability{}, &model.User{}, &model.AuditLog{}))
 	for _, value := range restoreRatios {
 		require.NoError(t, value.restore("{}"))
 	}
@@ -1062,6 +1064,242 @@ export function parseTaskResult() { return {}; }
 				failVendors.Store(true)
 				modelManagementRequest(t, SyncUpstreamPreview, "GET", "/api/models/sync_upstream/preview?locale=zh", nil, &preview)
 				assert.False(t, preview.Success)
+			})
+		})
+	}
+}
+
+func TestModelCapabilitiesDatabaseMatrix(t *testing.T) {
+	previousGinMode := gin.Mode()
+	gin.SetMode(gin.TestMode)
+	t.Cleanup(func() { gin.SetMode(previousGinMode) })
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env + " to run this database")
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			require.NoError(t, db.AutoMigrate(&model.QuotaData{}, &model.SystemTask{}))
+			t.Cleanup(model.InvalidatePricingCache)
+
+			type metadataRow struct {
+				ID           int
+				ModelName    string   `json:"model_name"`
+				Capabilities []string `json:"capabilities"`
+				Tags         string
+			}
+			type editResponse struct {
+				Success bool
+				Message string
+				Data    metadataRow
+			}
+			create := func(t *testing.T, values map[string]any) editResponse {
+				t.Helper()
+				var result editResponse
+				modelManagementRequest(t, CreateModelMeta, http.MethodPost, "/api/models/", values, &result)
+				return result
+			}
+
+			t.Run("metadata_round_trip_and_sync", func(t *testing.T) {
+				wanted := []string{"text_generation", "image_understanding"}
+				result := create(t, map[string]any{
+					"model_name": "capabilities-legacy", "status": 1, "sync_official": 1, "tags": "Vision,Tools",
+					"capabilities": []string{wanted[0], wanted[1], wanted[0]},
+				})
+				require.True(t, result.Success)
+				assert.Equal(t, wanted, result.Data.Capabilities)
+				assert.Equal(t, "Vision,Tools", result.Data.Tags)
+
+				id := strconv.Itoa(result.Data.ID)
+				readDetail := func() editResponse {
+					t.Helper()
+					var response editResponse
+					modelManagementRequest(t, func(c *gin.Context) {
+						c.Params = gin.Params{{Key: "id", Value: id}}
+						GetModelMeta(c)
+					}, http.MethodGet, "/api/models/"+id, nil, &response)
+					require.True(t, response.Success)
+					return response
+				}
+				assert.Equal(t, wanted, readDetail().Data.Capabilities)
+
+				legacyUpdate := map[string]any{"id": result.Data.ID, "model_name": "capabilities-legacy", "status": 1, "sync_official": 1}
+				var update editResponse
+				modelManagementRequest(t, UpdateModelMeta, http.MethodPut, "/api/models/", legacyUpdate, &update)
+				require.True(t, update.Success)
+				assert.Equal(t, wanted, update.Data.Capabilities)
+
+				modelManagementRequest(t, UpdateModelMeta, http.MethodPut, "/api/models/?status_only=true", map[string]any{"id": result.Data.ID, "status": 0}, &update)
+				require.True(t, update.Success)
+				assert.Equal(t, wanted, update.Data.Capabilities)
+
+				var saved model.Model
+				require.NoError(t, db.First(&saved, result.Data.ID).Error)
+				_, err := model.ApplyMetadataSync([]model.MetadataSyncUpdate{{
+					MetadataSyncSelection: model.MetadataSyncSelection{
+						ModelName: saved.ModelName, RecordVersion: model.MetadataRecordVersion(&saved, nil, nil), Fields: []string{"description"},
+					},
+					Values: model.MetadataValues{Description: "Official description", Status: 1},
+				}}, nil)
+				require.NoError(t, err)
+				assert.Equal(t, wanted, readDetail().Data.Capabilities)
+
+				for _, bad := range []any{[]string{"unknown-value"}, []any{nil}, nil, "image_generation"} {
+					rejected := create(t, map[string]any{"model_name": "capabilities-invalid", "capabilities": bad})
+					assert.False(t, rejected.Success, "%#v", bad)
+					assert.Equal(t, "Invalid model capabilities", rejected.Message)
+					legacyUpdate["capabilities"] = bad
+					modelManagementRequest(t, UpdateModelMeta, http.MethodPut, "/api/models/", legacyUpdate, &update)
+					assert.False(t, update.Success, "%#v", bad)
+					assert.Equal(t, "Invalid model capabilities", update.Message)
+				}
+				assert.Equal(t, wanted, readDetail().Data.Capabilities)
+
+				legacyUpdate["capabilities"] = []string{"speech_generation"}
+				modelManagementRequest(t, UpdateModelMeta, http.MethodPut, "/api/models/", legacyUpdate, &update)
+				require.True(t, update.Success)
+				assert.Equal(t, []string{"speech_generation"}, readDetail().Data.Capabilities)
+
+				legacyUpdate["capabilities"] = []string{}
+				modelManagementRequest(t, UpdateModelMeta, http.MethodPut, "/api/models/", legacyUpdate, &update)
+				require.True(t, update.Success)
+				assert.Equal(t, []string{}, update.Data.Capabilities)
+				assert.Equal(t, []string{}, readDetail().Data.Capabilities)
+
+				require.NoError(t, db.Model(&model.Model{}).Where("id = ?", result.Data.ID).Update("capabilities", gorm.Expr("NULL")).Error)
+				assert.Equal(t, []string{}, readDetail().Data.Capabilities)
+			})
+
+			t.Run("filters_candidates_before_pagination", func(t *testing.T) {
+				vendor := model.Vendor{Name: "Capabilities fixture", Status: 1}
+				require.NoError(t, vendor.Insert())
+				for _, entry := range []struct {
+					name         string
+					capability   string
+					status, sync int
+					vendor       int
+				}{
+					{"cap-filter-image", "image_generation", 1, 1, vendor.Id},
+					{"cap-filter-video", "video_generation", 1, 1, vendor.Id},
+					{"cap-filter-text", "text_generation", 1, 1, vendor.Id},
+					{"cap-filter-private", "image_generation", 0, 1, vendor.Id},
+					{"cap-filter-local", "image_generation", 1, 0, vendor.Id},
+					{"cap-filter-other-vendor", "image_generation", 1, 1, 0},
+					{"cap-other-keyword", "image_generation", 1, 1, vendor.Id},
+					{"cap-filter-unavailable", "image_generation", 1, 1, vendor.Id},
+				} {
+					require.True(t, create(t, map[string]any{
+						"model_name": entry.name, "capabilities": []string{entry.capability},
+						"status": entry.status, "sync_official": entry.sync, "vendor_id": entry.vendor,
+					}).Success)
+				}
+				channel := model.Channel{
+					Name: "Capabilities active", Type: 1, Key: "fixture", Group: "default", Status: common.ChannelStatusEnabled,
+					Models: "cap-filter-image,cap-filter-video,cap-filter-text,cap-filter-private,cap-filter-local,cap-filter-other-vendor,cap-other-keyword,cap-filter-bare",
+				}
+				require.NoError(t, channel.Insert())
+
+				type listResponse struct {
+					Success bool
+					Message string
+					Data    struct {
+						Items []metadataRow
+						Total int
+					}
+				}
+				query := fmt.Sprintf("?keyword=cap-filter-&vendor=%d&status=enabled&square_state=visible&sync_official=yes&capabilities=image_generation,video_generation&page_size=1&include_channel_models=true", vendor.Id)
+				for page, name := range []string{"cap-filter-video", "cap-filter-image", ""} {
+					var result listResponse
+					modelManagementRequest(t, SearchModelsMeta, http.MethodGet, "/api/models/search"+query+"&p="+strconv.Itoa(page+1), nil, &result)
+					require.True(t, result.Success)
+					assert.Equal(t, 2, result.Data.Total)
+					if name == "" {
+						assert.Equal(t, []metadataRow{}, result.Data.Items)
+						continue
+					}
+					if assert.Len(t, result.Data.Items, 1) {
+						assert.Equal(t, name, result.Data.Items[0].ModelName)
+					}
+				}
+				var list listResponse
+				modelManagementRequest(t, GetAllModelsMeta, http.MethodGet, "/api/models/?capabilities=video_generation&page_size=1", nil, &list)
+				require.True(t, list.Success)
+				assert.Equal(t, 1, list.Data.Total)
+				if assert.Len(t, list.Data.Items, 1) {
+					assert.Equal(t, "cap-filter-video", list.Data.Items[0].ModelName)
+					assert.Equal(t, []string{"video_generation"}, list.Data.Items[0].Capabilities)
+				}
+				var unfiltered listResponse
+				modelManagementRequest(t, SearchModelsMeta, http.MethodGet, "/api/models/search?keyword=cap-filter-bare&include_channel_models=true&capabilities=", nil, &unfiltered)
+				require.True(t, unfiltered.Success)
+				require.Len(t, unfiltered.Data.Items, 1)
+				assert.Equal(t, []string{}, unfiltered.Data.Items[0].Capabilities)
+
+				for _, handler := range []gin.HandlerFunc{GetAllModelsMeta, SearchModelsMeta} {
+					var result listResponse
+					recorder := modelManagementRequest(t, handler, http.MethodGet, "/api/models/?capabilities=image_generation,unknown", nil, &result)
+					assert.Equal(t, http.StatusBadRequest, recorder.Code)
+					assert.False(t, result.Success)
+					assert.Equal(t, "Invalid model capabilities", result.Message)
+				}
+			})
+
+			t.Run("pricing_resolves_metadata_without_revealing_excluded_models", func(t *testing.T) {
+				originalGroups := setting.UserUsableGroups2JSONString()
+				t.Cleanup(func() { require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(originalGroups)) })
+				require.NoError(t, setting.UpdateUserUsableGroupsByJSONString("{\"default\":\"Public\"}"))
+				for _, entry := range []struct {
+					name, capability string
+					rule, status     int
+				}{
+					{"catalog-cap-exact-ending", "text_generation", model.NameRuleExact, 1},
+					{"catalog-cap-", "image_generation", model.NameRulePrefix, 1},
+					{"-ending", "video_generation", model.NameRuleSuffix, 1},
+					{"cap-contains", "video_understanding", model.NameRuleContains, 1},
+					{"catalog-cap-hidden", "speech_generation", model.NameRuleExact, 0},
+					{"cap-private", "speech_recognition", model.NameRuleExact, 1},
+					{"cap-no-route", "speech_generation", model.NameRuleExact, 1},
+				} {
+					require.True(t, create(t, map[string]any{
+						"model_name": entry.name, "name_rule": entry.rule, "status": entry.status,
+						"capabilities": []string{entry.capability},
+					}).Success)
+				}
+				public := model.Channel{
+					Name: "Capabilities public", Type: 1, Key: "fixture", Group: "default", Status: common.ChannelStatusEnabled,
+					Models: "catalog-cap-exact-ending,catalog-cap-prefix-ending,cap-contains-ending,other-cap-contains,bare-image-generation,catalog-cap-hidden",
+				}
+				private := model.Channel{Name: "Capabilities internal", Type: 1, Key: "fixture", Group: "internal", Status: common.ChannelStatusEnabled, Models: "cap-private"}
+				require.NoError(t, public.Insert())
+				require.NoError(t, private.Insert())
+				model.InvalidatePricingCache()
+
+				type pricingRow struct {
+					ModelName    string   `json:"model_name"`
+					Capabilities []string `json:"capabilities"`
+				}
+				guest := make(map[string][]string)
+				for _, row := range modelSquareData[[]pricingRow](t, GetPricing, "/api/pricing", "") {
+					guest[row.ModelName] = row.Capabilities
+				}
+				for name, capabilities := range map[string][]string{
+					"catalog-cap-exact-ending":  {"text_generation"},
+					"catalog-cap-prefix-ending": {"image_generation"},
+					"cap-contains-ending":       {"video_generation"},
+					"other-cap-contains":        {"video_understanding"},
+					"bare-image-generation":     {},
+				} {
+					assert.Contains(t, guest, name)
+					assert.Equal(t, capabilities, guest[name], name)
+				}
+				for _, name := range []string{"catalog-cap-hidden", "cap-private", "cap-no-route"} {
+					assert.NotContains(t, guest, name)
+				}
+				internal := make(map[string][]string)
+				for _, row := range modelSquareData[[]pricingRow](t, GetPricing, "/api/pricing", "internal") {
+					internal[row.ModelName] = row.Capabilities
+				}
+				assert.Equal(t, []string{"speech_recognition"}, internal["cap-private"])
 			})
 		})
 	}

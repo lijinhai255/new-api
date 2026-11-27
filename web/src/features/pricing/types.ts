@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { ModelCapability } from '@/features/models/types'
+
 // ----------------------------------------------------------------------------
 // Pricing Types
 // ----------------------------------------------------------------------------
@@ -107,21 +109,6 @@ export type PricingModel = {
 
 /** Input/output modalities supported by a model. */
 export type Modality = 'text' | 'image' | 'audio' | 'video' | 'file'
-
-/** Functional capabilities a model exposes. */
-export type ModelCapability =
-  | 'function_calling'
-  | 'streaming'
-  | 'vision'
-  | 'json_mode'
-  | 'structured_output'
-  | 'reasoning'
-  | 'tools'
-  | 'system_prompt'
-  | 'web_search'
-  | 'code_interpreter'
-  | 'caching'
-  | 'embeddings'
 
 /** Model names in each server-ordered sort; unlisted models follow by name. */
 export type ModelOrder = Record<'recommended' | 'requests' | 'tokens', string[]>

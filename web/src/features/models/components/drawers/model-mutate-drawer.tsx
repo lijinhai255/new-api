@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -36,6 +36,7 @@ import { ErrorState } from '@/components/error-state'
 import { JsonEditor } from '@/components/json-editor'
 import { LoadingState } from '@/components/loading-state'
 import { LobeIconField } from '@/components/lobe-icon-field'
+import { MultiSelect } from '@/components/multi-select'
 import { TagInput } from '@/components/tag-input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -71,7 +72,11 @@ import {
 } from '@/lib/server-error-message'
 
 import { createModel, updateModel, getModel, getVendors } from '../../api'
-import { getNameRuleOptions, ENDPOINT_TEMPLATES } from '../../constants'
+import {
+  getModelCapabilityOptions,
+  getNameRuleOptions,
+  ENDPOINT_TEMPLATES,
+} from '../../constants'
 import { modelsQueryKeys, vendorsQueryKeys } from '../../lib'
 import {
   modelFormSchema,
@@ -90,6 +95,8 @@ export function ModelMutateDrawer(props: {
   initialSection?: 'metadata' | 'pricing'
 }) {
   const { t } = useTranslation()
+  const capabilitiesLabelId = useId()
+  const capabilityOptions = useMemo(() => getModelCapabilityOptions(t), [t])
   const queryClient = useQueryClient()
   const [createdModel, setCreatedModel] = useState<{
     source: Model | null | undefined
@@ -400,6 +407,27 @@ export function ModelMutateDrawer(props: {
                                 value={field.value ? String(field.value) : null}
                                 className='w-full'
                                 placeholder={t('Select vendor')}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name='capabilities'
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel id={capabilitiesLabelId}>
+                              {t('Model capabilities')}
+                            </FormLabel>
+                            <FormControl>
+                              <MultiSelect
+                                aria-labelledby={capabilitiesLabelId}
+                                options={capabilityOptions}
+                                selected={field.value ?? []}
+                                onChange={field.onChange}
                               />
                             </FormControl>
                             <FormMessage />

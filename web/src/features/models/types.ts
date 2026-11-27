@@ -35,6 +35,21 @@ export interface BoundChannel {
  */
 export type ModelSquareState = 'visible' | 'unavailable' | 'hidden' | 'partial'
 
+export const modelCapabilitySchema = z.enum(
+  [
+    'text_generation',
+    'image_understanding',
+    'image_generation',
+    'video_understanding',
+    'video_generation',
+    'speech_recognition',
+    'speech_generation',
+  ],
+  { error: 'Invalid model capabilities' }
+)
+
+export type ModelCapability = z.infer<typeof modelCapabilitySchema>
+
 export interface Model {
   square_state?: ModelSquareState
   has_metadata?: boolean
@@ -44,6 +59,7 @@ export interface Model {
   description?: string
   icon?: string
   tags?: string
+  capabilities?: ModelCapability[]
   vendor_id?: number
   endpoints?: string
   supported_endpoints?: string[]
@@ -95,6 +111,7 @@ export interface PrefillGroup {
  */
 export interface GetModelsParams {
   square_state?: ModelSquareState
+  capabilities?: string // Comma-separated capability IDs
   include_channel_models?: boolean
   p?: number
   page_size?: number
@@ -108,6 +125,7 @@ export interface GetModelsParams {
  */
 export interface SearchModelsParams {
   square_state?: ModelSquareState
+  capabilities?: string // Comma-separated capability IDs
   include_channel_models?: boolean
   keyword?: string
   vendor?: string // vendor ID to filter by
