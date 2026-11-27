@@ -1,0 +1,98 @@
+web/src/features/models/components/drawers/model-mutate-drawer.tsx
+  s_8a1313ae08931e::t_497a4d996e2e32 21,39,75-79,98-99,415-428,430
+  s_8a1313ae08931e::t_6d9df4e794a34e 429
+  s_8a1313ae08931e::t_f155a8b36378fe 431-433
+  s_05ebb4b9a6f164::t_11e3130956a906 434-435
+web/src/components/ui/combobox.tsx
+  s_8a1313ae08931e::t_497a4d996e2e32 475-476,494
+model/model_meta.go
+  s_8a1313ae08931e::t_34695f196d2073 5,36-78,80-93,282-286,312-316,322-332,336-352
+  s_05ebb4b9a6f164::t_b6ceec673047cf 353
+web/src/i18n/locales/ru.json
+  s_8a1313ae08931e::t_ce4c0ea6ba8c17 7-16
+web/src/i18n/locales/zh-TW.json
+  s_8a1313ae08931e::t_ce4c0ea6ba8c17 7-16
+web/src/features/models/constants.ts
+  s_05ebb4b9a6f164::t_fe2b0a2a9cbb68 21-26,34-36
+  s_8a1313ae08931e::t_497a4d996e2e32 37-53
+  s_05ebb4b9a6f164::t_d905c8bae1b043 54
+web/src/features/pricing/__tests__/task-price-display.test.tsx
+  s_8a1313ae08931e::t_30b5a85787986d 25,650,654
+  s_8a1313ae08931e::t_ac87f2302cab58 647-649,651-653,655-659
+web/src/features/models/__tests__/model-listing.test.tsx
+  s_8a1313ae08931e::t_1477e0bb2c6436 381
+  s_05ebb4b9a6f164::t_fe2b0a2a9cbb68 821-823,833-834,841-843
+  s_8a1313ae08931e::t_528cea1fc0a36c 54,171,814,816,818-820,824-832,835-840,844-864
+  s_8a1313ae08931e::t_30b5a85787986d 358,815,817
+  s_8a1313ae08931e::t_6d9df4e794a34e 378-380
+  s_05ebb4b9a6f164::t_9fd75af6343e5c 865
+web/src/features/models/__tests__/metadata-editing.test.tsx
+  s_05ebb4b9a6f164::t_fe2b0a2a9cbb68 304-309,313-315,320-322,331-333,338-340
+  s_8a1313ae08931e::t_6d9df4e794a34e 317-318,324
+  s_8a1313ae08931e::t_528cea1fc0a36c 296-303,310-312,316,319,323,325-330,334-337,341-359
+controller/model_meta.go
+  s_8a1313ae08931e::t_34695f196d2073 5,35-44,46-47,52-53,69,72-78,80,176
+web/src/features/models/types.ts
+  s_8a1313ae08931e::t_497a4d996e2e32 38-52,62,114,128
+web/src/features/models/components/models-columns.tsx
+  s_8a1313ae08931e::t_497a4d996e2e32 25,42,72,247-271
+  s_8a1313ae08931e::t_64834574d57f14 272
+web/src/routes/_authenticated/models/$section.tsx
+  s_8a1313ae08931e::t_497a4d996e2e32 27,45
+web/src/features/pricing/types.ts
+  s_8a1313ae08931e::t_497a4d996e2e32 19-20
+web/src/features/pricing/components/model-details.tsx
+  s_8a1313ae08931e::t_497a4d996e2e32 51-52,104,188,460,484
+  s_05ebb4b9a6f164::t_fe2b0a2a9cbb68 481-483
+web/src/i18n/locales/en.json
+  s_8a1313ae08931e::t_ce4c0ea6ba8c17 7-16
+web/src/i18n/locales/vi.json
+  s_8a1313ae08931e::t_ce4c0ea6ba8c17 7-16
+web/src/components/multi-select.tsx
+  s_8a1313ae08931e::t_497a4d996e2e32 38,75-77,133,303-305,423-426
+model/pricing.go
+  s_8a1313ae08931e::t_34695f196d2073 35,382
+web/src/features/models/components/models-table.tsx
+  s_05ebb4b9a6f164::t_fe2b0a2a9cbb68 83-88
+  s_8a1313ae08931e::t_497a4d996e2e32 35,69,136,149,163,290-293
+  s_05ebb4b9a6f164::t_82329d19232373 294
+web/src/i18n/locales/ja.json
+  s_8a1313ae08931e::t_ce4c0ea6ba8c17 7-16
+web/src/i18n/locales/zh.json
+  s_8a1313ae08931e::t_ce4c0ea6ba8c17 7-16
+web/src/i18n/locales/fr.json
+  s_8a1313ae08931e::t_ce4c0ea6ba8c17 7-16
+controller/model_management_test.go
+  s_8a1313ae08931e::t_6d9df4e794a34e 65,69
+  s_8a1313ae08931e::t_d52e2057d10224 1073-1075,1082
+  s_8a1313ae08931e::t_30b5a85787986d 1177-1180
+  s_8a1313ae08931e::t_374fd20a84ae93 24,1072,1076-1081,1083-1176,1181-1303
+  s_8a1313ae08931e::t_9cdb0dffccbad5 1304-1306
+  s_05ebb4b9a6f164::t_ae36757c562e6e 1307
+web/src/features/models/lib/model-form.ts
+  s_8a1313ae08931e::t_497a4d996e2e32 21,37,54,95,118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c991798005ad5fe6c1a16be1c83a441b2f1376cd",
+  "prompts": {},
+  "sessions": {
+    "s_05ebb4b9a6f164": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "unknown"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    },
+    "s_8a1313ae08931e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    }
+  }
+}
