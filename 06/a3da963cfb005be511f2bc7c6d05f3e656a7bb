@@ -1,0 +1,19 @@
+controller/model_meta.go
+  s_8a1313ae08931e::t_af1eec943acbc3 46-47,52-53,65-67,69-75,77-87,90-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "06a3da963cfb005be511f2bc7c6d05f3e656a7bb",
+  "prompts": {},
+  "sessions": {
+    "s_8a1313ae08931e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    }
+  }
+}
