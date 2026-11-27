@@ -1,0 +1,31 @@
+deploy/personal/new-api-backup.timer
+  s_8a1313ae08931e::t_a2bccabba13390 1-9
+deploy/personal/compose.yaml
+  s_8a1313ae08931e::t_a2e65b09c9d017 1-42
+deploy/personal/.env.example
+  s_8a1313ae08931e::t_a2e65b09c9d017 1-6
+deploy/personal/backup.sh
+  s_8a1313ae08931e::t_a2e65b09c9d017 1-16
+deploy/personal/Caddyfile
+  s_8a1313ae08931e::t_a2e65b09c9d017 1-22
+deploy/personal/README.md
+  s_8a1313ae08931e::t_a2e65b09c9d017 1-30
+deploy/personal/new-api-backup.service
+  s_8a1313ae08931e::t_a2bccabba13390 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dcd207d98e68628fa4be253217de0a8b0d5fb291",
+  "prompts": {},
+  "sessions": {
+    "s_8a1313ae08931e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    }
+  }
+}
