@@ -43,14 +43,14 @@ func listModelsMeta(c *gin.Context, keyword, vendor string) {
 	}
 
 	pageInfo := common.GetPageQuery(c)
-	filterEnriched := squareState != "" || len(capabilities) > 0
-	if filterEnriched && (pageInfo.GetPage() < 1 || pageInfo.GetPageSize() < 1) {
+	filterCandidates := squareState != "" || len(capabilities) > 0
+	if filterCandidates && (pageInfo.GetPage() < 1 || pageInfo.GetPageSize() < 1) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid pagination"})
 		return
 	}
 	offset, limit := pageInfo.GetStartIdx(), pageInfo.GetPageSize()
-	if filterEnriched {
-		// Filter the enriched candidate set before counting and paginating.
+	if filterCandidates {
+		// Fetch all candidates for filters applied in Go.
 		offset, limit = 0, -1
 	}
 	search := model.SearchModels
@@ -62,30 +62,39 @@ func listModelsMeta(c *gin.Context, keyword, vendor string) {
 		common.ApiError(c, err)
 		return
 	}
-	if err := enrichModels(modelsMeta); err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	if filterEnriched {
-		filtered := make([]*model.Model, 0, len(modelsMeta))
-		for _, metadata := range modelsMeta {
-			if squareState != "" && metadata.SquareState != squareState {
-				continue
-			}
-			if len(capabilities) > 0 && !slices.ContainsFunc(capabilities, func(value string) bool {
+	if len(capabilities) > 0 {
+		modelsMeta = slices.DeleteFunc(modelsMeta, func(metadata *model.Model) bool {
+			return !slices.ContainsFunc(capabilities, func(value string) bool {
 				return slices.Contains(metadata.Capabilities, value)
-			}) {
-				continue
-			}
-			filtered = append(filtered, metadata)
+			})
+		})
+	}
+	if squareState != "" {
+		if err := enrichModels(modelsMeta); err != nil {
+			common.ApiError(c, err)
+			return
 		}
-		total = int64(len(filtered))
-		start := len(filtered)
-		if pageInfo.GetPage()-1 <= len(filtered)/pageInfo.GetPageSize() {
+		modelsMeta = slices.DeleteFunc(modelsMeta, func(metadata *model.Model) bool {
+			return metadata.SquareState != squareState
+		})
+	}
+	if filterCandidates {
+		if modelsMeta == nil {
+			modelsMeta = []*model.Model{}
+		}
+		total = int64(len(modelsMeta))
+		start := len(modelsMeta)
+		if pageInfo.GetPage()-1 <= len(modelsMeta)/pageInfo.GetPageSize() {
 			start = (pageInfo.GetPage() - 1) * pageInfo.GetPageSize()
 		}
-		end := min(start+pageInfo.GetPageSize(), len(filtered))
-		modelsMeta = filtered[start:end]
+		end := min(start+pageInfo.GetPageSize(), len(modelsMeta))
+		modelsMeta = modelsMeta[start:end]
+	}
+	if squareState == "" {
+		if err := enrichModels(modelsMeta); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	}
 
 	vendorCounts, _ := model.GetVendorModelCounts()
