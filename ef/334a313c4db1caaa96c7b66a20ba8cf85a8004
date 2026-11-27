@@ -1,0 +1,25 @@
+deploy/personal/README.md
+  s_8a1313ae08931e::t_d946c9dd072d12 28-45
+deploy/personal/backup.sh
+  s_8a1313ae08931e::t_d946c9dd072d12 8-23
+deploy/personal/new-api-backup.service
+  s_8a1313ae08931e::t_d946c9dd072d12 8
+deploy/personal/compose.yaml
+  s_8a1313ae08931e::t_d946c9dd072d12 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ef334a313c4db1caaa96c7b66a20ba8cf85a8004",
+  "prompts": {},
+  "sessions": {
+    "s_8a1313ae08931e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    }
+  }
+}
