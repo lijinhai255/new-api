@@ -1,0 +1,23 @@
+deploy/personal/compose.yaml
+  s_8a1313ae08931e::t_ef64abc8778a8d 4
+deploy/personal/README.md
+  s_8a1313ae08931e::t_ef64abc8778a8d 26-31
+deploy/personal/.env.example
+  s_8a1313ae08931e::t_ef64abc8778a8d 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "71f4a98997faff5ce8f7b6ebdf74334835995a81",
+  "prompts": {},
+  "sessions": {
+    "s_8a1313ae08931e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    }
+  }
+}
