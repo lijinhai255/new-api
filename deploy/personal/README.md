@@ -23,6 +23,12 @@ For miaoma-docs, configure AI_GATEWAY_URL, AI_GATEWAY_KEY, AI_MODEL=writing, and
 
 Run `backup.sh` before upgrades; use a fixed version and digest for the next image. Validate `/api/status`, `/api/setup`, TLS, login, and request behavior. On rollback retain the previous image and restore its matching database/configuration when a migration is incompatible. Do not blindly downgrade a migrated database.
 
+### Deploying fork features
+
+The model-capability field and CogVideoX adapter require an image built from this fork; an upstream image does not contain these changes. Build the repository Dockerfile for the server architecture (`docker buildx build --platform linux/amd64 --load -t personal/new-api:YOUR_GIT_COMMIT .`), transfer or publish the resulting image, and set `NEW_API_IMAGE=personal/new-api:YOUR_GIT_COMMIT` in the protected server `.env`. The Compose default remains the pinned upstream release when this variable is absent. Keep the chosen image and matching backup for rollback.
+
+Model metadata exposes `capabilities` as an array. The model list/search accepts comma-separated `capabilities` values with ANY matching before pagination; `/api/pricing` exposes the same values for model discovery. Ordinary tags remain independent. Existing metadata starts unclassified, and a metadata update that omits capabilities preserves its saved value.
+
 ## Backups and acceptance
 
 Install `backup.sh` under `/opt/new-api` and install the supplied systemd service and timer. Run `systemctl daemon-reload`, `systemctl enable --now new-api-backup.timer` and `systemctl start new-api-backup.service`. Confirm the service finishes successfully. Each completed run publishes a protected directory under `/opt/new-api/backups/new-api-YYYYMMDDTHHMMSSZ/` containing `database.dump` and its matching `config.tar.gz`. The daily job retains completed backups and application log files for fourteen days on the same server. Host loss requires an off-server backup.
