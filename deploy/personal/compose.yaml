@@ -1,0 +1,42 @@
+name: personal-ai
+services:
+  new-api:
+    image: calciumion/new-api:v1.0.0-rc.52@sha256:3015ce453f9a0cc1b4f332e145b5006a813f0b9a03e7c7573fde9a6ae528f015
+    container_name: new-api-gateway
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.70
+    env_file: .env
+    environment:
+      TZ: Asia/Shanghai
+      PORT: '3000'
+      SQL_MAX_IDLE_CONNS: '2'
+      SQL_MAX_OPEN_CONNS: '5'
+      SQL_MAX_LIFETIME: '300'
+      MEMORY_CACHE_ENABLED: 'true'
+      BATCH_UPDATE_ENABLED: 'true'
+      DEFAULT_LANGUAGE: zh-CN
+      SESSION_COOKIE_SECURE: 'true'
+      SESSION_COOKIE_TRUSTED_URL: https://ai.43-135-178-253.sslip.io
+      RELAY_TIMEOUT: '60'
+      STREAMING_TIMEOUT: '60'
+      ERROR_LOG_ENABLED: 'false'
+      GOMEMLIMIT: 384MiB
+      GOMAXPROCS: '1'
+    ports: ['127.0.0.1:3001:3000']
+    volumes:
+      - ./data:/data
+      - ./logs:/app/logs
+    networks: [miaoma]
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O - http://localhost:3000/api/status | grep -q ''"success":true''']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging:
+      options: {max-size: 5m, max-file: '2'}
+networks:
+  miaoma:
+    external: true
+    name: miaoma-docs_default

@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up New API database and protected configuration
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/new-api/backup.sh
+UMask=0077

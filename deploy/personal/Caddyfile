@@ -1,0 +1,22 @@
+# Add this site to the Caddy instance that already owns TCP 80/443.
+ai.43-135-178-253.sslip.io {
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Content-Security-Policy "frame-ancestors 'none'"
+        Referrer-Policy strict-origin-when-cross-origin
+        Strict-Transport-Security "max-age=300"
+    }
+    request_body {
+        max_size 2MB
+    }
+    @registration path /api/user/register /api/user/register/*
+    handle @registration {
+        respond "Private AI gateway: registration is disabled" 403
+    }
+    handle {
+        reverse_proxy new-api:3000 {
+            flush_interval -1
+        }
+    }
+}
