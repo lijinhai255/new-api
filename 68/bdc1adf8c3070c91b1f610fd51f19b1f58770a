@@ -1,0 +1,39 @@
+plugins/tasks/zhipu-video/plugin.js
+  s_8a1313ae08931e::t_6dd6cedd9665ab 54-55,61-64,186,250
+  s_05ebb4b9a6f164::t_284a17aa352730 1-53,56-60,65-79,82-112,114-185,187-249,251-268
+  s_8a1313ae08931e::t_1beb677db69be2 80-81,113
+plugins/builtin_plugins_test.go
+  s_8a1313ae08931e::t_bd98cf890f19ad 16-17,270
+  s_8a1313ae08931e::t_a5e2aff18b42d0 190
+  s_8a1313ae08931e::t_831ca2c87de78e 92-95,142,187-189,191-207
+  s_8a1313ae08931e::t_b5c9a02a50cb10 208
+plugins/zhipu_video_test.go
+  s_05ebb4b9a6f164::t_3894055e6d3207 1-12,14,16-97,99-114,116-164,166-167,169-236,238-246,249-272,274-310
+  s_8a1313ae08931e::t_df38055905a2b7 13,273
+  s_8a1313ae08931e::t_a5e2aff18b42d0 98,115,165,168
+  s_8a1313ae08931e::t_889d2e1f16c745 15,237,247-248
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "68bdc1adf8c3070c91b1f610fd51f19b1f58770a",
+  "prompts": {},
+  "sessions": {
+    "s_05ebb4b9a6f164": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "unknown"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    },
+    "s_8a1313ae08931e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    }
+  }
+}
