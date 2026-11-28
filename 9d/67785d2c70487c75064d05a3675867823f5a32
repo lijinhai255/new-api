@@ -1,0 +1,74 @@
+setting/model_setting/gemini.go
+  s_8a1313ae08931e::t_6d6c2f1cfabb23 43-45
+plugins/tasks/jimeng-omnihuman/plugin.js
+  s_05ebb4b9a6f164::t_fe432671e38d7a 31-37,42-44,57-66,77-81,98-103,109,113-118
+  s_8a1313ae08931e::t_5aec0fdf3b6686 1-30,38-41,45-56,67-76,82-97,104-108,110-112,119-124
+relay/channel/volcengine/asr.go
+  s_8a1313ae08931e::t_b4bdc9e2616342 24-25,35-40,42-44,47-49,51-53,55-57,60-65,67-69,73-77,81-83,87-92,95-97,112-118,125-130,133-135,137-139,141-146,150-152,154-156,158-166,168-169,173-176,179-180
+  s_8a1313ae08931e::t_d90d606d6e50a4 45
+  s_8a1313ae08931e::t_6d6c2f1cfabb23 1-23,26-34,41,46,50,54,58-59,66,70-72,78-80,84-86,93-94,98-111,119-124,131-132,136,140,147-149,153,157,167,170-172,177-178,181-183
+plugins/builtin_plugins_test.go
+  s_8a1313ae08931e::t_d95e1fba8c9f42 17,139,141-150,154-158,190-197
+  s_8a1313ae08931e::t_419e3e88655e37 198-207
+plugins/tasks/vidu/plugin.js
+  s_8a1313ae08931e::t_49bcb21ec160fb 623
+  s_8a1313ae08931e::t_9087bd4ee3e914 10,77,157,160-163,166-177,330,348,403,418,423-426
+  s_05ebb4b9a6f164::t_fe432671e38d7a 164-165,211-214
+plugins/tasks/vidu-image/plugin.js
+  s_05ebb4b9a6f164::t_fe432671e38d7a 33-35,41-42,56-60,75-77,79-80,97,100-102,104-107
+  s_8a1313ae08931e::t_a7e4173ddaf97c 68-72
+  s_8a1313ae08931e::t_45abcd138573d1 1-32,36-40,43-55,61,63-67,73-74,81-96,98,108-109,111-113,115-117,119-121
+  s_05ebb4b9a6f164::t_8539613cc7b7df 62,78,99,103,110,114,118
+plugins/media_extensions_test.go
+  s_8a1313ae08931e::t_bab7dc6ca4a1ac 39-50,59-61,65-66
+  s_8a1313ae08931e::t_abf602c5449207 130-134
+  s_8a1313ae08931e::t_37d0e6a9d1ac64 147-149
+  s_8a1313ae08931e::t_b6277ba08af9ff 62-64
+  s_8a1313ae08931e::t_68f62cc33344c7 93,98-99,101-108,112-118
+  s_05ebb4b9a6f164::t_954deacb795cb0 51-58,94-97,100,109-111
+  s_8a1313ae08931e::t_3442865e5f2669 1-5,7-12,14-38,67-92,119-129,135-146,150-163,167-174
+  s_8a1313ae08931e::t_d245b35c5f586f 6,13,164-166
+plugins/tasks/kling/plugin.js
+  s_05ebb4b9a6f164::t_fe432671e38d7a 516,579-580,737-740,747-752
+  s_8a1313ae08931e::t_9087bd4ee3e914 7-8,10,13,37-38,41-42,174,183,457-458,593-595,741
+  s_8a1313ae08931e::t_49bcb21ec160fb 548-550,555,564
+  s_8a1313ae08931e::t_0a402c8d5eb9d2 559-562,566-571,590-592
+  s_8a1313ae08931e::t_6ee37721da9ca1 551-554,556-558,563,565,577,736
+plugins/tasks/seed3d/plugin.js
+  s_05ebb4b9a6f164::t_fe432671e38d7a 35-44,54-59,66-72,74,78-83
+  s_8a1313ae08931e::t_5aec0fdf3b6686 1-34,45-53,60-65,73,75-77,84-89
+relay/channel/volcengine/asr_test.go
+  s_8a1313ae08931e::t_d95e1fba8c9f42 77-79
+  s_8a1313ae08931e::t_a57f9228781a01 1-17,19-76,80-90,102
+  s_8a1313ae08931e::t_bab7dc6ca4a1ac 18,91-101
+relay/channel/volcengine/adaptor.go
+  s_8a1313ae08931e::t_6ee37721da9ca1 51,55
+  s_05ebb4b9a6f164::t_954deacb795cb0 52-54
+  s_8a1313ae08931e::t_6d6c2f1cfabb23 50,56,288-292,301-303,365-367
+relay/channel/volcengine/constants.go
+  s_8a1313ae08931e::t_6d6c2f1cfabb23 4-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9d67785d2c70487c75064d05a3675867823f5a32",
+  "prompts": {},
+  "sessions": {
+    "s_05ebb4b9a6f164": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "unknown"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    },
+    "s_8a1313ae08931e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    }
+  }
+}
