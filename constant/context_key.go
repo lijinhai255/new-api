@@ -17,10 +17,12 @@ const (
 	ContextKeyTokenGroup             ContextKey = "token_group"
 	ContextKeyOriginTasks            ContextKey = "origin_tasks"
 	ContextKeyChannelConstraints     ContextKey = "channel_constraints"
+	ContextKeyTokenDefaultModel      ContextKey = "token_default_model"
 	ContextKeyTokenModelLimitEnabled ContextKey = "token_model_limit_enabled"
 	ContextKeyTokenModelLimit        ContextKey = "token_model_limit"
 	ContextKeyTokenCrossGroupRetry   ContextKey = "token_cross_group_retry"
 	ContextKeyTokenAutoGroups        ContextKey = "token_auto_groups"
+	ContextKeyProjectToken           ContextKey = "project_token"
 
 	/* channel related keys */
 	ContextKeyChannelId                ContextKey = "channel_id"

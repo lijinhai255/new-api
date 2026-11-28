@@ -102,6 +102,32 @@ func createLog(log *Log) error {
 	return LOG_DB.Create(log).Error
 }
 
+type TokenModelUsage struct {
+	TokenId   int
+	ModelName string
+	CreatedAt int64
+}
+
+// LatestTokenModelUsage finds the latest successful model for each token on a page.
+func LatestTokenModelUsage(userId int, tokenIds []int) ([]TokenModelUsage, error) {
+	if len(tokenIds) == 0 || LOG_DB == nil {
+		return nil, nil
+	}
+	var usage []TokenModelUsage
+	query := LOG_DB.Table("logs").
+		Where("logs.user_id = ? AND logs.token_id IN ? AND logs.type = ? AND logs.model_name <> ?", userId, tokenIds, LogTypeConsume, "")
+	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
+		err := query.Select("token_id, argMax(logs.model_name, tuple(logs.created_at, logs.request_id)) AS model_name, max(logs.created_at) AS created_at").
+			Group("token_id").Scan(&usage).Error
+		return usage, err
+	}
+	latest := LOG_DB.Table("logs AS recent").Select("recent.id").
+		Where("recent.user_id = logs.user_id AND recent.token_id = logs.token_id AND recent.type = ? AND recent.model_name <> ?", LogTypeConsume, "").
+		Order("recent.created_at DESC, recent.id DESC").Limit(1)
+	err := query.Select("logs.token_id, logs.model_name, logs.created_at").Where("logs.id = (?)", latest).Scan(&usage).Error
+	return usage, err
+}
+
 func clickHouseLogOrder(prefix string) string {
 	return prefix + "created_at desc, " + prefix + "request_id desc"
 }

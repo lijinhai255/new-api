@@ -69,6 +69,19 @@ export async function getTokenAutoGroups(): Promise<
   return res.data
 }
 
+// Get available billed models for the project key configuration being edited.
+export async function getTokenPolicyModels(
+  group: string,
+  autoGroups: string[],
+  modelLimits: string[]
+): Promise<ApiResponse<string[]>> {
+  const params = new URLSearchParams({ group })
+  autoGroups.forEach((value) => params.append('auto_group', value))
+  modelLimits.forEach((value) => params.append('model_limit', value))
+  const res = await api.get(`/api/token/policy-models?${params.toString()}`)
+  return res.data
+}
+
 // Create a new API key
 export async function createApiKey(
   data: ApiKeyFormData

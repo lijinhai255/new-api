@@ -209,3 +209,23 @@ describe('API key user quota query form mapping', () => {
     }
   )
 })
+
+describe('API key default model', () => {
+  test('preserves the saved default model when loading and submitting an existing key', () => {
+    const apiKey = apiKeySchema.parse({
+      ...baseApiKey,
+      default_model: 'project-model',
+    })
+    const values = transformApiKeyToFormDefaults(apiKey)
+    expect(values).toHaveProperty('default_model', 'project-model')
+    expect(transformFormDataToPayload(values)).toHaveProperty(
+      'default_model',
+      'project-model'
+    )
+  })
+
+  test('uses an empty default model for legacy keys', () => {
+    const values = transformApiKeyToFormDefaults(baseApiKey)
+    expect(values.default_model).toBe('')
+  })
+})

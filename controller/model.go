@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"net/http"
 	"slices"
@@ -228,6 +229,76 @@ func getModelListGroups(c *gin.Context) (modelListGroups, error) {
 		tokenGroup:  tokenGroup,
 		ownerGroups: []string{group},
 	}, nil
+}
+
+func getProjectAllowedModels(userGroup string, token *model.Token) ([]string, error) {
+	group := token.Group
+	if group == "" {
+		group = userGroup
+	}
+	var groups []string
+	switch {
+	case group == "auto":
+		configuredGroups, err := token.GetAutoGroups()
+		if err != nil {
+			return nil, err
+		}
+		if len(configuredGroups) == 0 {
+			groups = service.GetUserAutoGroup(userGroup)
+		} else {
+			groups = service.FilterUserTokenAutoGroups(userGroup, configuredGroups)
+		}
+	case service.IsUserSelectableGroup(userGroup, group):
+		groups = []string{group}
+	}
+	if len(groups) == 0 {
+		return []string{}, nil
+	}
+	models, err := model.GetAvailableGroupModels(groups)
+	if err != nil {
+		return nil, err
+	}
+	limits := token.GetModelLimitsMap()
+	models = slices.DeleteFunc(models, func(name string) bool {
+		return !helper.HasModelBillingConfig(name) ||
+			(token.ModelLimitsEnabled && !limits[name] && !limits[ratio_setting.RoutingMatchModelName(name)])
+	})
+	slices.Sort(models)
+	return models, nil
+}
+
+type projectPolicy struct {
+	Object        string   `json:"object"`
+	ProjectName   string   `json:"project_name"`
+	DefaultModel  string   `json:"default_model"`
+	AllowedModels []string `json:"allowed_models"`
+	Revision      string   `json:"revision,omitempty"`
+}
+
+func GetProjectPolicy(c *gin.Context) {
+	value, _ := common.GetContextKey(c, constant.ContextKeyProjectToken)
+	token, ok := value.(*model.Token)
+	if !ok || token == nil {
+		c.Status(http.StatusUnauthorized)
+		return
+	}
+	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+	allowed, err := getProjectAllowedModels(userGroup, token)
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	policy := projectPolicy{
+		Object: "project_policy", ProjectName: token.Name,
+		DefaultModel: token.DefaultModel, AllowedModels: allowed,
+	}
+	state, err := common.Marshal(policy)
+	if err != nil {
+		c.Status(http.StatusInternalServerError)
+		return
+	}
+	policy.Revision = fmt.Sprintf("%x", sha256.Sum256(state))
+	c.JSON(http.StatusOK, policy)
 }
 
 func ListModels(c *gin.Context, modelType int) {

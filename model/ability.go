@@ -47,6 +47,17 @@ func GetGroupEnabledModels(group string) []string {
 	return models
 }
 
+// GetAvailableGroupModels reads enabled abilities on currently enabled channels.
+func GetAvailableGroupModels(groups []string) ([]string, error) {
+	models := []string{}
+	err := DB.Table("abilities").
+		Joins("join channels on abilities.channel_id = channels.id").
+		Where("abilities."+commonGroupCol+" IN ? AND abilities.enabled = ? AND channels.status = ?",
+			groups, true, common.ChannelStatusEnabled).
+		Distinct("abilities.model").Pluck("abilities.model", &models).Error
+	return models, err
+}
+
 // IsModelConfiguredForGroups checks enabled and disabled channel abilities for
 // the requested model and its routing name.
 func IsModelConfiguredForGroups(groups []string, modelName string) (bool, error) {

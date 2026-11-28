@@ -36,6 +36,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
+import { formatTimestampToDate } from '@/lib/format'
 
 import type { ApiKey } from '../types'
 import { useApiKeys } from './api-keys-provider'
@@ -146,14 +147,33 @@ export function ModelLimitsCell(props: ApiKeyRestrictionProps) {
     ? (props.apiKey.model_limits || '').split(',').filter(Boolean)
     : []
 
+  const { default_model, last_used_model, last_model_used_at } = props.apiKey
+  const lastUsed = last_model_used_at
+    ? formatTimestampToDate(last_model_used_at)
+    : ''
   return (
-    <ApiKeyRestrictionCell
-      items={models}
-      label={t('{{count}} models', { count: models.length })}
-      title={t('Models')}
-      emptyLabel={t('Unlimited')}
-      detailsTrigger={props.detailsTrigger}
-    />
+    <div className='grid max-w-56 min-w-0 gap-1'>
+      <div className='text-muted-foreground text-xs'>{t('Default model')}</div>
+      <div className='text-sm wrap-anywhere'>
+        {default_model || t('Not configured')}
+      </div>
+      <ApiKeyRestrictionCell
+        items={models}
+        label={t('{{count}} models', { count: models.length })}
+        title={t('Models')}
+        emptyLabel={t('Unlimited')}
+        detailsTrigger={props.detailsTrigger}
+      />
+      {last_used_model && last_model_used_at ? (
+        <div className='text-muted-foreground text-xs wrap-anywhere'>
+          <div>{t('Last used model')}</div>
+          <div>{last_used_model}</div>
+          <time dateTime={new Date(last_model_used_at * 1000).toISOString()}>
+            {lastUsed}
+          </time>
+        </div>
+      ) : null}
+    </div>
   )
 }
 

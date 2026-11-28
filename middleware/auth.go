@@ -532,50 +532,72 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 }
 
 func TokenAuth() func(c *gin.Context) {
+	return tokenAuth(false)
+}
+
+func ProjectTokenAuth() func(c *gin.Context) {
+	return tokenAuth(true)
+}
+
+func tokenAuth(projectDiscovery bool) func(c *gin.Context) {
 	return func(c *gin.Context) {
-		// 先检测是否为ws
-		applyWebSocketSubprotocolAuthorization(c.Request.Header)
-		// 检查path包含/v1/messages 或 /v1/models
-		if strings.Contains(c.Request.URL.Path, "/v1/messages") || strings.Contains(c.Request.URL.Path, "/v1/models") {
-			anthropicKey := c.Request.Header.Get("x-api-key")
-			if anthropicKey != "" {
-				c.Request.Header.Set("Authorization", "Bearer "+anthropicKey)
+		var key string
+		var parts []string
+		validate := model.ValidateUserToken
+		if projectDiscovery {
+			c.Header("Cache-Control", "no-store")
+			fields := strings.Fields(c.GetHeader("Authorization"))
+			if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
+				abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
+				return
 			}
-		}
-		// gemini api 从query中获取key
-		if c.Request.URL.Path == "/v1/models" ||
-			strings.HasPrefix(c.Request.URL.Path, "/v1beta/models") ||
-			strings.HasPrefix(c.Request.URL.Path, "/v1beta/openai/models") ||
-			strings.HasPrefix(c.Request.URL.Path, "/v1/models/") {
-			skKey := c.Query("key")
-			if skKey != "" {
-				c.Request.Header.Set("Authorization", "Bearer "+skKey)
+			key = strings.TrimPrefix(fields[1], "sk-")
+			validate = model.ValidateUserTokenForDiscovery
+		} else {
+			// 先检测是否为ws
+			applyWebSocketSubprotocolAuthorization(c.Request.Header)
+			// 检查path包含/v1/messages 或 /v1/models
+			if strings.Contains(c.Request.URL.Path, "/v1/messages") || strings.Contains(c.Request.URL.Path, "/v1/models") {
+				anthropicKey := c.Request.Header.Get("x-api-key")
+				if anthropicKey != "" {
+					c.Request.Header.Set("Authorization", "Bearer "+anthropicKey)
+				}
 			}
-			// 从x-goog-api-key header中获取key
-			xGoogKey := c.Request.Header.Get("x-goog-api-key")
-			if xGoogKey != "" {
-				c.Request.Header.Set("Authorization", "Bearer "+xGoogKey)
+			// gemini api 从query中获取key
+			if c.Request.URL.Path == "/v1/models" ||
+				strings.HasPrefix(c.Request.URL.Path, "/v1beta/models") ||
+				strings.HasPrefix(c.Request.URL.Path, "/v1beta/openai/models") ||
+				strings.HasPrefix(c.Request.URL.Path, "/v1/models/") {
+				skKey := c.Query("key")
+				if skKey != "" {
+					c.Request.Header.Set("Authorization", "Bearer "+skKey)
+				}
+				// 从x-goog-api-key header中获取key
+				xGoogKey := c.Request.Header.Get("x-goog-api-key")
+				if xGoogKey != "" {
+					c.Request.Header.Set("Authorization", "Bearer "+xGoogKey)
+				}
 			}
-		}
-		key := c.Request.Header.Get("Authorization")
-		parts := make([]string, 0)
-		if strings.HasPrefix(key, "Bearer ") || strings.HasPrefix(key, "bearer ") {
-			key = strings.TrimSpace(key[7:])
-		}
-		if key == "" || key == "midjourney-proxy" {
-			key = c.Request.Header.Get("mj-api-secret")
+			key = c.Request.Header.Get("Authorization")
 			if strings.HasPrefix(key, "Bearer ") || strings.HasPrefix(key, "bearer ") {
 				key = strings.TrimSpace(key[7:])
 			}
-			key = strings.TrimPrefix(key, "sk-")
-			parts = strings.Split(key, "-")
-			key = parts[0]
-		} else {
-			key = strings.TrimPrefix(key, "sk-")
-			parts = strings.Split(key, "-")
-			key = parts[0]
+			if key == "" || key == "midjourney-proxy" {
+				key = c.Request.Header.Get("mj-api-secret")
+				if strings.HasPrefix(key, "Bearer ") || strings.HasPrefix(key, "bearer ") {
+					key = strings.TrimSpace(key[7:])
+				}
+				key = strings.TrimPrefix(key, "sk-")
+				parts = strings.Split(key, "-")
+				key = parts[0]
+			} else {
+				key = strings.TrimPrefix(key, "sk-")
+				parts = strings.Split(key, "-")
+				key = parts[0]
+			}
 		}
-		token, err := model.ValidateUserToken(key)
+
+		token, err := validate(key)
 		if token != nil {
 			id := c.GetInt("id")
 			if id == 0 {
@@ -653,6 +675,9 @@ func TokenAuth() func(c *gin.Context) {
 		if err != nil {
 			return
 		}
+		if projectDiscovery {
+			common.SetContextKey(c, constant.ContextKeyProjectToken, token)
+		}
 		c.Next()
 	}
 }
@@ -689,6 +714,7 @@ func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) e
 	c.Set("token_id", token.Id)
 	c.Set("token_key", token.Key)
 	c.Set("token_name", token.Name)
+	common.SetContextKey(c, constant.ContextKeyTokenDefaultModel, token.DefaultModel)
 	c.Set("token_unlimited_quota", token.UnlimitedQuota)
 	if !token.UnlimitedQuota {
 		c.Set("token_quota", token.RemainQuota)

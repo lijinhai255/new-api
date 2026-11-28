@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type { ApiKey } from '../../types'
@@ -51,6 +52,11 @@ let renderedDrawer: RenderedDrawer | null = null
 
 function installApiFixtures(createdPayloads: Array<Record<string, unknown>>) {
   apiClient.get = async (url) => {
+    if (url.startsWith('/api/token/policy-models?')) {
+      return {
+        data: { success: true, data: ['project-primary', 'project-secondary'] },
+      }
+    }
     switch (url) {
       case '/api/status':
         return { data: { data: { default_use_auto_group: true } } }
@@ -154,7 +160,9 @@ function findButton(text: string, required = true): HTMLButtonElement | null {
 }
 
 function getControlByLabel(labelText: 'Name' | 'Quantity'): HTMLInputElement
-function getControlByLabel(labelText: 'Group'): HTMLButtonElement
+function getControlByLabel(
+  labelText: 'Group' | 'Default model'
+): HTMLButtonElement
 function getControlByLabel(labelText: 'Auto group order'): HTMLElement
 function getControlByLabel(labelText: string): HTMLElement {
   const label = [...document.querySelectorAll<HTMLLabelElement>('label')].find(
@@ -206,6 +214,25 @@ afterEach(() => {
 })
 
 describe('API keys mutate drawer Auto group integration', () => {
+  test('selects one project default and submits it with the key', async () => {
+    const payloads: Array<Record<string, unknown>> = []
+    installApiFixtures(payloads)
+    await renderCreateDrawer()
+    changeInput(getControlByLabel('Name'), 'project')
+    const trigger = getControlByLabel('Default model')
+    expect(trigger).toHaveAccessibleName('Default model')
+    const user = userEvent.setup()
+    await user.click(trigger)
+    const option = await screen.findByRole('option', {
+      name: 'project-primary',
+    })
+    await user.click(option)
+    await waitFor(() => expect(trigger).toHaveTextContent('project-primary'))
+    fireEvent.click(findButton('Save changes', true))
+    await waitFor(() => expect(payloads).toHaveLength(1))
+    expect(payloads[0]?.default_model).toBe('project-primary')
+  })
+
   test('inherits the root Auto order and sends an empty override for every batch-created key', async () => {
     const createdPayloads: Array<Record<string, unknown>> = []
     installApiFixtures(createdPayloads)

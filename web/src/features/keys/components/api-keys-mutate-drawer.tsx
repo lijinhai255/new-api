@@ -52,6 +52,13 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   Sheet,
   SheetClose,
   SheetContent,
@@ -78,6 +85,7 @@ import {
   updateApiKey,
   getApiKey,
   getTokenAutoGroups,
+  getTokenPolicyModels,
 } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
@@ -368,6 +376,25 @@ export function ApiKeysMutateDrawer({
     ? t('Enter quota in tokens')
     : t('Enter quota in {{currency}}', { currency: currencyLabel })
   const autoGroupsMode = form.watch('auto_groups_mode')
+  const autoGroups = form.watch('auto_groups')
+  const modelLimits = form.watch('model_limits')
+  const policyAutoGroups =
+    selectedGroup === 'auto' && autoGroupsMode === 'custom' ? autoGroups : []
+  const policyGroup = selectedGroup ?? ''
+  const policyModels = useQuery({
+    queryKey: [
+      'token-policy-models',
+      policyGroup,
+      policyAutoGroups,
+      modelLimits,
+    ],
+    queryFn: async () =>
+      requireServerSuccess(
+        await getTokenPolicyModels(policyGroup, policyAutoGroups, modelLimits)
+      ),
+    enabled: open && isFormInitialized,
+  })
+  const policyOptions = policyModels.data?.data ?? []
   const unlimitedQuota = form.watch('unlimited_quota')
 
   return (
@@ -512,6 +539,63 @@ export function ApiKeysMutateDrawer({
                   )}
                 />
               )}
+
+              <FormField
+                control={form.control}
+                name='default_model'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Default model')}</FormLabel>
+                    <Select
+                      name={field.name}
+                      value={field.value}
+                      onValueChange={(value) => field.onChange(value ?? '')}
+                    >
+                      <FormControl>
+                        <SelectTrigger
+                          className='w-full min-w-0'
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                        >
+                          <SelectValue>
+                            {field.value || t('Not configured')}
+                          </SelectValue>
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value=''>{t('Not configured')}</SelectItem>
+                        {field.value &&
+                          !policyOptions.includes(field.value) && (
+                            <SelectItem value={field.value} disabled>
+                              {field.value}
+                            </SelectItem>
+                          )}
+                        {policyOptions.map((name) => (
+                          <SelectItem key={name} value={name}>
+                            {name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {policyModels.isPending && (
+                      <FormDescription aria-live='polite'>
+                        {t('Loading...')}
+                      </FormDescription>
+                    )}
+                    {policyModels.isError && (
+                      <FormDescription role='alert'>
+                        {t('Could not load models')}
+                      </FormDescription>
+                    )}
+                    {policyModels.isSuccess && policyOptions.length === 0 && (
+                      <FormDescription>
+                        {t('No models available')}
+                      </FormDescription>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <FormField
                 control={form.control}

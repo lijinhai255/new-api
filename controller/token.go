@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -34,14 +35,17 @@ func (input *tokenAutoGroupsInput) UnmarshalJSON(data []byte) error {
 
 type tokenRequest struct {
 	model.Token
-	AutoGroups tokenAutoGroupsInput `json:"auto_groups"`
+	AutoGroups   tokenAutoGroupsInput `json:"auto_groups"`
+	DefaultModel *string              `json:"default_model"`
 	// 指针区分“未传”和显式 false：新建时未传即开启，更新时未传则保留原值。
 	AllowUserQuotaQuery *bool `json:"allow_user_quota_query"`
 }
 
 type tokenResponse struct {
 	*model.Token
-	AutoGroups []string `json:"auto_groups"`
+	AutoGroups      []string `json:"auto_groups"`
+	LastUsedModel   string   `json:"last_used_model"`
+	LastModelUsedAt int64    `json:"last_model_used_at"`
 }
 
 func maxTokenQuota() int {
@@ -71,10 +75,25 @@ func buildMaskedTokenResponse(token *model.Token) *tokenResponse {
 	return &tokenResponse{Token: &maskedToken, AutoGroups: autoGroups}
 }
 
-func buildMaskedTokenResponses(tokens []*model.Token) []*tokenResponse {
+func buildMaskedTokenResponses(userId int, tokens []*model.Token) []*tokenResponse {
 	maskedTokens := make([]*tokenResponse, 0, len(tokens))
+	tokenIds := make([]int, 0, len(tokens))
+	byID := make(map[int]*tokenResponse, len(tokens))
 	for _, token := range tokens {
-		maskedTokens = append(maskedTokens, buildMaskedTokenResponse(token))
+		response := buildMaskedTokenResponse(token)
+		maskedTokens = append(maskedTokens, response)
+		tokenIds = append(tokenIds, token.Id)
+		byID[token.Id] = response
+	}
+	usage, err := model.LatestTokenModelUsage(userId, tokenIds)
+	if err != nil {
+		common.SysError(common.LogText("failed to load token model usage: %v", err))
+		return maskedTokens
+	}
+	for _, entry := range usage {
+		response := byID[entry.TokenId]
+		response.LastUsedModel = entry.ModelName
+		response.LastModelUsedAt = entry.CreatedAt
 	}
 	return maskedTokens
 }
@@ -129,6 +148,49 @@ func setTokenAutoGroups(c *gin.Context, token *model.Token, groups []string) boo
 	return true
 }
 
+func validateTokenDefaultModel(c *gin.Context, token *model.Token) bool {
+	if token.DefaultModel == "" {
+		return true
+	}
+	userGroup, err := getTokenRequestUserGroup(c)
+	if err != nil {
+		common.ApiError(c, err)
+		return false
+	}
+	allowed, err := getProjectAllowedModels(userGroup, token)
+	if err != nil {
+		common.ApiError(c, err)
+		return false
+	}
+	if !slices.Contains(allowed, token.DefaultModel) {
+		common.ApiErrorT(c, "Model {{model}} is unavailable for this API key", map[string]any{"model": token.DefaultModel})
+		return false
+	}
+	return true
+}
+
+// GetTokenPolicyModels returns billable options for the group selection being edited.
+func GetTokenPolicyModels(c *gin.Context) {
+	userGroup, err := getTokenRequestUserGroup(c)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	limits := c.QueryArray("model_limit")
+	token := model.Token{
+		Group: c.Query("group"), ModelLimitsEnabled: len(limits) > 0, ModelLimits: strings.Join(limits, ","),
+	}
+	if token.Group == "auto" && !setTokenAutoGroups(c, &token, c.QueryArray("auto_group")) {
+		return
+	}
+	names, err := getProjectAllowedModels(userGroup, &token)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, names)
+}
+
 func GetAllTokens(c *gin.Context) {
 	userId := c.GetInt("id")
 	pageInfo := common.GetPageQuery(c)
@@ -139,7 +201,7 @@ func GetAllTokens(c *gin.Context) {
 	}
 	total, _ := model.CountUserTokens(userId)
 	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(buildMaskedTokenResponses(tokens))
+	pageInfo.SetItems(buildMaskedTokenResponses(userId, tokens))
 	common.ApiSuccess(c, pageInfo)
 }
 
@@ -156,7 +218,7 @@ func SearchTokens(c *gin.Context) {
 		return
 	}
 	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(buildMaskedTokenResponses(tokens))
+	pageInfo.SetItems(buildMaskedTokenResponses(userId, tokens))
 	common.ApiSuccess(c, pageInfo)
 }
 
@@ -341,6 +403,12 @@ func AddToken(c *gin.Context) {
 		token.CrossGroupRetry = false
 		_ = token.SetAutoGroups(nil)
 	}
+	if request.DefaultModel != nil {
+		token.DefaultModel = *request.DefaultModel
+	}
+	if !validateTokenDefaultModel(c, &token) {
+		return
+	}
 	key, err := common.GenerateKey()
 	if err != nil {
 		common.ApiErrorT(c, "Failed to generate token")
@@ -362,6 +430,7 @@ func AddToken(c *gin.Context) {
 		Group:              token.Group,
 		CrossGroupRetry:    token.CrossGroupRetry,
 		AutoGroups:         token.AutoGroups,
+		DefaultModel:       token.DefaultModel,
 	}
 	cleanToken.AllowUserQuotaQuery = request.AllowUserQuotaQuery == nil || *request.AllowUserQuotaQuery
 	err = cleanToken.Insert()
@@ -374,6 +443,7 @@ func AddToken(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
+		"data":    buildMaskedTokenResponse(&cleanToken),
 	})
 }
 
@@ -469,8 +539,20 @@ func UpdateToken(c *gin.Context) {
 				return
 			}
 		}
+		permissionsChanged := previous.ModelLimitsEnabled != cleanToken.ModelLimitsEnabled ||
+			previous.ModelLimits != cleanToken.ModelLimits || previous.Group != cleanToken.Group || previous.AutoGroups != cleanToken.AutoGroups
+		if request.DefaultModel != nil {
+			cleanToken.DefaultModel = *request.DefaultModel
+		}
+		if (permissionsChanged || request.DefaultModel != nil) && !validateTokenDefaultModel(c, cleanToken) {
+			return
+		}
 	}
-	err = cleanToken.Update()
+	if statusOnly != "" {
+		err = cleanToken.Update()
+	} else {
+		err = cleanToken.UpdateWithDefaultModel(request.DefaultModel != nil)
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -496,6 +578,7 @@ func UpdateToken(c *gin.Context) {
 			{"group", previous.Group != cleanToken.Group},
 			{"cross_group_retry", previous.CrossGroupRetry != cleanToken.CrossGroupRetry},
 			{"auto_groups", previous.AutoGroups != cleanToken.AutoGroups},
+			{"default_model", previous.DefaultModel != cleanToken.DefaultModel},
 		} {
 			if field.changed {
 				changedFields = append(changedFields, field.name)

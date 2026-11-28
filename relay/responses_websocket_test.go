@@ -773,3 +773,10 @@ func TestResponsesWSErrorAttribution(t *testing.T) {
 		})
 	}
 }
+
+func TestResponsesWSProjectDefaultRejectsOtherAllowedModel(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	common.SetContextKey(c, constant.ContextKeyTokenDefaultModel, "project-primary")
+	require.Nil(t, checkResponsesWSModelAccess(c, "project-primary"))
+	require.NotNil(t, checkResponsesWSModelAccess(c, "project-secondary"))
+}

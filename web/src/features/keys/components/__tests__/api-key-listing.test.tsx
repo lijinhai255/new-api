@@ -60,6 +60,9 @@ const now = 1_700_000_000_000
 const key = apiKeySchema.parse({
   id: 7,
   name: 'production',
+  default_model: 'project-primary-with-a-long-model-name',
+  last_used_model: 'project-recent',
+  last_model_used_at: 1_700_000_000,
   key: 'demo********1234',
   status: 1,
   remain_quota: 40_000_000,
@@ -358,6 +361,11 @@ it('combines creation and last use while keeping expiry, models and IP restricti
   expect(
     screen.getByRole('columnheader', { name: 'Expires' })
   ).toBeInTheDocument()
+  expect(
+    screen.getByText('project-primary-with-a-long-model-name')
+  ).toBeVisible()
+  expect(screen.getByText('project-recent')).toBeVisible()
+  expect(screen.getByText('Last used model')).toBeVisible()
   const timeCell = screen.getByRole('cell', { name: /Created.*Last Used/ })
   expect(within(timeCell).getByText('Last Used')).toBeInTheDocument()
   const quotaHeader = screen.getByRole('columnheader', { name: 'Quota ($)' })

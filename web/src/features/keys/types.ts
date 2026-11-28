@@ -43,6 +43,9 @@ export const apiKeySchema = z.object({
     }, z.boolean())
     .optional()
     .default(false),
+  default_model: z.string().optional(),
+  last_used_model: z.string().optional(),
+  last_model_used_at: z.number().optional(),
   model_limits_enabled: z.boolean(),
   model_limits: z.string().nullish().default(''),
   allow_ips: z.string().nullish().default(''),
@@ -89,6 +92,7 @@ export interface ApiKeyFormData {
   remain_quota: number
   expired_time: number
   unlimited_quota: boolean
+  default_model?: string
   model_limits_enabled: boolean
   model_limits: string
   allow_ips: string
