@@ -1,0 +1,25 @@
+controller/project_policy_test.go
+  s_05ebb4b9a6f164::t_d6a0b469692014 4,7-8,12,17,278-314
+controller/relay.go
+  s_05ebb4b9a6f164::t_edfc016cc4beb2 203-207,260,671-675,735,998-999
+controller/responses_websocket_test.go
+  s_05ebb4b9a6f164::t_6bdbfa851ab6b4 1004,1006-1009,1013-1016
+service/relay_error.go
+  s_05ebb4b9a6f164::t_ab2af435ca3a6b 18-23,30-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0028385058a1960afa7ce394482e570e3b983752",
+  "prompts": {},
+  "sessions": {
+    "s_05ebb4b9a6f164": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "unknown"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    }
+  }
+}
