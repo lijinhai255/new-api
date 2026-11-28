@@ -1001,13 +1001,19 @@ func TestResponsesHTTPHealthCountsFinalResult(t *testing.T) {
 		firstStatus, attempts int
 		success               bool
 		ignored               bool
+		projectKey            bool
 	}{
-		{"business rejection", "context_length_exceeded", 400, 1, false, true},
-		{"credentials rejected as 400", "invalid_api_key", 400, 1, false, false},
-		{"retry succeeds", "server_error", 500, 2, true, false},
+		{"business rejection", "context_length_exceeded", 400, 1, false, true, false},
+		{"credentials rejected as 400", "invalid_api_key", 400, 1, false, false, false},
+		{"retry succeeds", "server_error", 500, 2, true, false, false},
+		{"project key preserves upstream failure", "server_error", 500, 1, false, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newResponsesWSBillingTest(t, `tier("request", fixed(0.002))`, func(*websocket.Conn, *http.Request) {})
+			if tc.projectKey {
+				fixture.token.DefaultModel = "ws-billing"
+				require.NoError(t, fixture.token.UpdateWithDefaultModel(true))
+			}
 			oldRetries := common.RetryTimes
 			common.RetryTimes = 1
 			t.Cleanup(func() { common.RetryTimes = oldRetries })

@@ -1,15 +1,20 @@
 package controller
 
 import (
+	taskdto "github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/middleware"
+	"github.com/QuantumNous/new-api/relay"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -267,6 +272,43 @@ func TestProjectPolicyDefaultRejectsOtherModelsOnInference(t *testing.T) {
 			middleware.Distribute()(c)
 			assert.Equal(t, http.StatusForbidden, recorder.Code)
 			assert.Contains(t, recorder.Body.String(), "project-secondary")
+		})
+	}
+}
+
+func TestProjectPolicyTaskSubmissionHasOneUpstreamAttempt(t *testing.T) {
+	previousRetries, previousErrorLogs := common.RetryTimes, constant.ErrorLogEnabled
+	common.RetryTimes, constant.ErrorLogEnabled = 2, false
+	t.Cleanup(func() { common.RetryTimes, constant.ErrorLogEnabled = previousRetries, previousErrorLogs })
+	for _, fixture := range []struct {
+		name, defaultModel string
+		attempts           int32
+	}{{"project key", "plugin-model", 1}, {"legacy key", "", 3}} {
+		t.Run(fixture.name, func(t *testing.T) {
+			var attempts atomic.Int32
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				attempts.Add(1)
+				w.WriteHeader(http.StatusInternalServerError)
+			}))
+			defer upstream.Close()
+			c := taskSubmissionTestContext()
+			common.SetContextKey(c, constant.ContextKeyTokenDefaultModel, fixture.defaultModel)
+			events := []string{}
+			info := taskSubmissionRelayInfo(&taskSubmissionTestBilling{events: &events})
+			info.LockedChannel.(*model.Channel).Key = "fixture"
+			outcome, taskErr := executeTaskSubmissionWith(c, info, func(c *gin.Context, _ *relaycommon.RelayInfo) (*relay.TaskSubmitResult, *taskdto.TaskError) {
+				req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodPost, upstream.URL, strings.NewReader(`{}`))
+				require.NoError(t, err)
+				response, err := upstream.Client().Do(req)
+				require.NoError(t, err)
+				io.Copy(io.Discard, response.Body)
+				response.Body.Close()
+				return nil, &taskdto.TaskError{Code: "upstream_failed", Message: "fixture failure", StatusCode: response.StatusCode}
+			})
+			assert.Nil(t, outcome)
+			require.NotNil(t, taskErr)
+			assert.Equal(t, http.StatusInternalServerError, taskErr.StatusCode)
+			assert.Equal(t, fixture.attempts, attempts.Load())
 		})
 	}
 }
