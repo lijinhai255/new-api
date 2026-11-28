@@ -1,0 +1,95 @@
+model/token_cache.go
+  s_05ebb4b9a6f164::t_cf08fb9dbc1297 112
+  s_8a1313ae08931e::t_397fe6868101dc 113,136
+controller/token.go
+  s_05ebb4b9a6f164::t_2bb3c1dc219e85 87,92,154,159,164,168,178-182,185,190,408,411,550
+  s_05ebb4b9a6f164::t_a629f3ad2045ee 5,38-39,46-48,78,80-81,83-86,88-91,93-96,151-153,155-158,160-163,165-167,169-177,183-184,186-189,191-193,204,221,406-407,409-410,433,446,542-549,551-554,581
+web/src/features/keys/components/__tests__/api-key-listing.test.tsx
+  s_8a1313ae08931e::t_ed8aede5527b11 364-366
+  s_05ebb4b9a6f164::t_07c89be424e996 63-65,367-368
+model/token.go
+  s_05ebb4b9a6f164::t_cf08fb9dbc1297 31,225-233,245,255,325,332,334
+  s_05ebb4b9a6f164::t_095f77ed721d4c 324,326-327,335-338
+router/relay-router.go
+  s_05ebb4b9a6f164::t_1d93872ea4cf0c 21-22
+web/src/features/keys/lib/__tests__/auto-group-form.test.ts
+  s_05ebb4b9a6f164::t_2bb3c1dc219e85 221-223
+  s_05ebb4b9a6f164::t_ed375364764eec 212-220,224-231
+middleware/auth.go
+  s_05ebb4b9a6f164::t_1d93872ea4cf0c 535-542,544-552,554-564,566-579,581,585-597,599-600,678-679
+  s_05ebb4b9a6f164::t_377697aa059063 680,717
+model/log.go
+  s_05ebb4b9a6f164::t_cf08fb9dbc1297 105-130
+web/src/features/keys/lib/api-key-form.ts
+  s_05ebb4b9a6f164::t_2bb3c1dc219e85 41,113,155,192
+web/src/features/keys/components/api-keys-cells.tsx
+  s_05ebb4b9a6f164::t_2bb3c1dc219e85 39,150-153,155-170
+  s_05ebb4b9a6f164::t_5e13ab0387c4df 171-176
+web/src/features/keys/components/__tests__/api-keys-mutate-drawer.test.tsx
+  s_8a1313ae08931e::t_f252cea8fc3f82 55-59,163-165,217-219,222,225-229,234
+  s_8a1313ae08931e::t_185ec6238cb184 220-221,223-224
+  s_8a1313ae08931e::t_349609bfcbd15b 20,230-233,235
+router/api-router.go
+  s_05ebb4b9a6f164::t_1d93872ea4cf0c 299
+web/src/features/keys/api.ts
+  s_05ebb4b9a6f164::t_2bb3c1dc219e85 72-84
+controller/project_policy_test.go
+  s_05ebb4b9a6f164::t_2bb3c1dc219e85 26-54
+  s_05ebb4b9a6f164::t_84670d94f1d9b4 1-25,55-272
+model/ability.go
+  s_05ebb4b9a6f164::t_cf08fb9dbc1297 50-60
+web/src/features/keys/types.ts
+  s_05ebb4b9a6f164::t_2bb3c1dc219e85 46-48,95
+web/src/features/keys/components/api-keys-mutate-drawer.tsx
+  s_05ebb4b9a6f164::t_2bb3c1dc219e85 55-60,88,379-397,543-582,591,598
+  s_05ebb4b9a6f164::t_c10341402bc727 54,583-590,592-597,599
+constant/context_key.go
+  s_05ebb4b9a6f164::t_1d93872ea4cf0c 25
+  s_05ebb4b9a6f164::t_b68bf7e7ee0a6b 20
+controller/model.go
+  s_8a1313ae08931e::t_9fc673cc3d90e8 4,234-303
+middleware/distributor.go
+  s_05ebb4b9a6f164::t_f39a053e778444 53-56
+relay/responses_websocket.go
+  s_8a1313ae08931e::t_30d7bcaeecae36 1068-1070
+relay/responses_websocket_test.go
+  s_8a1313ae08931e::t_51e3c3a7f6088a 776-782
+web/src/i18n/locales/en.json
+  s_05ebb4b9a6f164::t_62d6c286c3be59 7-10
+web/src/i18n/locales/fr.json
+  s_05ebb4b9a6f164::t_26c0b4bd780c5d 7-10
+web/src/i18n/locales/ja.json
+  s_05ebb4b9a6f164::t_5358b8d70c9617 7-10
+web/src/i18n/locales/ru.json
+  s_05ebb4b9a6f164::t_8ef7c883a160d9 7-10
+web/src/i18n/locales/vi.json
+  s_05ebb4b9a6f164::t_d5525dc4096715 7-10
+web/src/i18n/locales/zh-TW.json
+  s_05ebb4b9a6f164::t_da39a2e33d60bc 7-10
+web/src/i18n/locales/zh.json
+  s_05ebb4b9a6f164::t_8182e25b455cd0 7-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "39c28803510451a2ea7c92adcbd505956e700637",
+  "prompts": {},
+  "sessions": {
+    "s_05ebb4b9a6f164": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "unknown"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    },
+    "s_8a1313ae08931e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21ee1-441a-7073-99e6-2bf5306d782f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    }
+  }
+}
