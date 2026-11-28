@@ -7,7 +7,7 @@ export const meta = {
     en: "Shengshu Vidu video generation (text-to-video, image-to-video, first-and-last-frame, and reference-to-video)",
     zh: "生数 Vidu 视频生成（文生视频、图生视频、首尾帧、参考生视频）",
   },
-  version: "1.2.0",
+  version: "1.3.0",
   author: { name: "QuantumNous" },
   channelTypes: [52],
   models: [
@@ -74,6 +74,7 @@ export const meta = {
     { method: "POST", path: "/ent/v2/img2video", type: "submit", decode: "createTask", render: "taskCreated" },
     { method: "POST", path: "/ent/v2/start-end2video", type: "submit", decode: "createTask", render: "taskCreated" },
     { method: "POST", path: "/ent/v2/reference2video", type: "submit", decode: "createTask", render: "taskCreated" },
+    { method: "POST", path: "/ent/v2/multiframe", type: "submit", decode: "createTask", render: "taskCreated" },
     { method: "GET", path: "/ent/v2/tasks/:task_id/creations", type: "query", render: "taskStatus" },
   ],
   protocols: [{ name: "openai_responses", supports: ["stream", "sync", "background"] }, "openai_video"],
@@ -153,7 +154,26 @@ const ROUTE_ACTIONS = {
   img2video: "image_to_video",
   "start-end2video": "first_tail_to_video",
   reference2video: "reference_to_video",
+  multiframe: "multi_frame_to_video",
 };
+
+// Vidu Q2 multiframe bills the sum of segment lengths, not body.duration.
+// https://platform.vidu.com/docs/api-reference/solutions/narrated-drama/multiframe
+function multiframeSettings(body) {
+  if (!body.start_image) throw new Error("start_image is required");
+  if (!Array.isArray(body.image_settings) || body.image_settings.length < 1 || body.image_settings.length > 9)
+    throw new Error("image_settings must contain 1 to 9 frames");
+  let duration = 0;
+  for (const frame of body.image_settings) {
+    if (!frame || typeof frame !== "object" || !frame.key_image) throw new Error("every frame requires key_image");
+    const seconds = frame.duration === undefined ? 5 : Number(frame.duration);
+    if (!Number.isInteger(seconds) || seconds < 2 || seconds > 7) throw new Error("frame duration must be an integer from 2 to 7");
+    duration += seconds;
+  }
+  const resolution = body.resolution === undefined ? "720p" : trimmed(body.resolution).toLowerCase();
+  if (!["360p", "540p", "720p", "1080p"].includes(resolution)) throw new Error("unsupported multiframe resolution");
+  return { duration: duration, resolution: resolution };
+}
 
 function trimmed(value) {
   return String(value || "").trim();
@@ -188,7 +208,10 @@ function listedProfile(action, model) {
 // model the plugin does not list those of every Vidu model.
 function dearestSettings(action, model) {
   let profiles = [listedProfile(action, model)];
-  if (!profiles[0]) profiles = Object.keys(ENDPOINT_MODELS).map((name) => listedProfile(name, model)).filter(Boolean);
+  if (!profiles[0])
+    profiles = Object.keys(ENDPOINT_MODELS)
+      .map((name) => listedProfile(name, model))
+      .filter(Boolean);
   if (!profiles.length) {
     for (const name of Object.keys(ENDPOINT_MODELS)) profiles = profiles.concat(Object.keys(ENDPOINT_MODELS[name]).map((key) => ENDPOINT_MODELS[name][key]));
   }
@@ -304,6 +327,7 @@ function responsesVideoText(ctx) {
 
 function actionFor(req) {
   if (req.vendorBody) return req.action;
+  if (req.metadata && req.metadata.start_image) return "multi_frame_to_video";
   if (req.metadata && req.metadata.action) {
     const aliases = {
       generate: "image_to_video",
@@ -321,6 +345,7 @@ function actionFor(req) {
 }
 
 function pathFor(action) {
+  if (action === "multi_frame_to_video") return "/multiframe";
   if (action === "image_to_video") return "/img2video";
   if (action === "first_tail_to_video") return "/start-end2video";
   if (action === "reference_to_video") return "/reference2video";
@@ -375,6 +400,7 @@ export const native = {
 // channel sends.
 function submitSettings(ctx, action) {
   const req = ctx.requestBody || {};
+  if (action === "multi_frame_to_video") return multiframeSettings(req.vendorBody || req.metadata || {});
   const model = ctx.upstreamModel || req.model;
   return req.vendorBody ? nativeSettings(action, model, req.vendorBody) : requestSettings(req, action, model);
 }
@@ -389,10 +415,14 @@ export function buildSubmitRequest(ctx) {
   let body;
   if (req.vendorBody) body = Object.assign({}, req.vendorBody, { model: model });
   else {
-    body = Object.assign({}, req.metadata || {}, { model: model }, requestSettings(req, action, model));
+    body = Object.assign({}, req.metadata || {}, { model: model }, action === "multi_frame_to_video" ? {} : requestSettings(req, action, model));
     if (trimmed(req.prompt)) body.prompt = req.prompt;
     if (Array.isArray(req.images) && req.images.length) body.images = req.images;
     delete body.action;
+  }
+  if (action === "multi_frame_to_video") {
+    multiframeSettings(body);
+    delete body.duration;
   }
   if (Array.isArray(body.images)) body.images = body.images.map(filePlaceholder);
   return {
@@ -590,7 +620,7 @@ protocols.openai_video = {
       if (image && (!Array.isArray(req.images) || req.images.length === 0)) req.images = [image];
     }
     const action = actionFor(req);
-    const settings = requestSettings(req, action, model);
+    const settings = action === "multi_frame_to_video" ? multiframeSettings(req.metadata || {}) : requestSettings(req, action, model);
     req.duration = settings.duration;
     req.resolution = settings.resolution;
     return {

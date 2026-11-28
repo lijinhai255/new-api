@@ -4,13 +4,13 @@ export const meta = {
   name: "Kling",
   icon: "Kling.Color",
   description: {
-    en: "Kuaishou Kling video generation (text-to-video and image-to-video)",
-    zh: "快手可灵视频生成（文生视频、图生视频）",
+    en: "Kuaishou Kling video generation from text, images and multiple references",
+    zh: "快手可灵视频生成（文生视频、图生视频、多图参考）",
   },
-  version: "1.2.1",
+  version: "1.3.0",
   author: { name: "QuantumNous" },
   channelTypes: [50],
-  models: ["kling-v2-5-turbo", "kling-v2-6", "kling-v3", "kling-4.0"],
+  models: ["kling-v1-6", "kling-v2-5-turbo", "kling-v2-6", "kling-v3", "kling-v3-omni", "kling-4.0"],
   fetchMode: "per_task",
   upstreams: ["vendor", "new_api"],
   usageSchema: {
@@ -34,8 +34,12 @@ export const meta = {
   routes: [
     { method: "POST", path: "/v1/videos/text2video", type: "submit", action: "text_to_video", decode: "decodeSubmit", render: "taskCreated" },
     { method: "POST", path: "/v1/videos/image2video", type: "submit", action: "image_to_video", decode: "decodeSubmit", render: "taskCreated" },
+    { method: "POST", path: "/v1/videos/multi-image2video", type: "submit", action: "reference_to_video", decode: "decodeSubmit", render: "taskCreated" },
+    { method: "POST", path: "/v1/videos/omni-video", type: "submit", action: "reference_to_video", decode: "decodeSubmit", render: "taskCreated" },
     { method: "GET", path: "/v1/videos/text2video/:task_id", type: "query", render: "taskStatus" },
     { method: "GET", path: "/v1/videos/image2video/:task_id", type: "query", render: "taskStatus" },
+    { method: "GET", path: "/v1/videos/multi-image2video/:task_id", type: "query", render: "taskStatus" },
+    { method: "GET", path: "/v1/videos/omni-video/:task_id", type: "query", render: "taskStatus" },
     // Kling 4.0 takes the model in the path and answers its tasks at
     // GET /tasks?task_ids=.
     { method: "POST", path: "/text-to-video/kling-4.0", type: "submit", action: "text_to_video", decode: "kling4TextToVideo", render: "kling4Created" },
@@ -167,6 +171,7 @@ function tokenFor(ctx) {
 }
 
 function pathFor(action) {
+  if (action === "reference_to_video") return "/v1/videos/multi-image2video";
   return action === "image_to_video" ? "/v1/videos/image2video" : "/v1/videos/text2video";
 }
 
@@ -175,6 +180,7 @@ function apiRoot(ctx) {
 }
 
 function urlFor(ctx, action) {
+  if ((ctx.upstreamModel || ctx.model) === "kling-v3-omni") return apiRoot(ctx) + "/v1/videos/omni-video";
   return apiRoot(ctx) + pathFor(action);
 }
 
@@ -448,7 +454,8 @@ function decodeNativeSubmit(ctx) {
     if (body[name] !== undefined && body[name] !== null) throw new Error(name + " is not supported; query the task instead");
   }
   if (body.duration !== undefined && body.duration !== null) validateKlingDuration(body.duration);
-  return { kind: "submit", model: model, requestBody: { model: model, vendorBody: body } };
+  const action = body.image_list ? "reference_to_video" : undefined;
+  return { kind: "submit", model: model, action: action, requestBody: { model: model, vendorBody: body } };
 }
 
 export const native = {
@@ -506,7 +513,7 @@ export const native = {
     const entry = Object.assign(
       { status: statusMap[task.status] || "submitted", create_time: task.created_at * 1000, update_time: (task.updated_at || task.created_at) * 1000 },
       kling4Entry(result),
-      { id: task.task_id },
+      { id: task.task_id }
     );
     if (task.status === "FAILURE" && entry.status !== "failed") {
       entry.status = "failed";
@@ -536,19 +543,41 @@ export function buildSubmitRequest(ctx) {
       action: KLING4_ACTIONS[submission.endpoint],
     };
   }
-  const metadata = req.metadata || {};
-  const inferredAction = req.image || metadata.image || metadata.image_tail ? "image_to_video" : "text_to_video";
-  const action = ctx.action === "text_to_video" || ctx.action === "image_to_video" ? ctx.action : inferredAction;
   const model = submitModel(ctx, req);
   if (!model) throw new Error("model_name is required");
+  const metadata = Object.assign({}, req.metadata || {});
+  const refs = req.images === undefined ? [] : req.images;
+  if (!Array.isArray(refs)) throw new Error("images must be an array");
+  const referenceLimit = model === "kling-v3-omni" ? 7 : 4;
+  if (refs.length > referenceLimit) throw new Error("too many reference images");
+  const firstImage = req.image || refs[0];
+  if (refs.length === 2 && !metadata.image_tail) metadata.image_tail = refs[1];
+  if (refs.length > 2 && !metadata.image_list) metadata.image_list = refs.map((image) => ({ image: image }));
+  if (model === "kling-v3-omni" && !req.vendorBody) {
+    const list = metadata.image_list || [firstImage, metadata.image_tail].filter(Boolean).map((image) => ({ image: image }));
+    if (!Array.isArray(list)) throw new Error("image_list must be an array");
+    if (list.length)
+      metadata.image_list = list.map((item, index) =>
+        item && item.image ? { image_url: item.image, type: index === 0 ? "first_frame" : index === 1 ? "end_frame" : undefined } : item
+      );
+    else delete metadata.image_list;
+  }
+  const inferredAction = metadata.image_list ? "reference_to_video" : firstImage || metadata.image || metadata.image_tail ? "image_to_video" : "text_to_video";
+  const action =
+    inferredAction === "reference_to_video"
+      ? inferredAction
+      : ["text_to_video", "image_to_video", "reference_to_video"].includes(ctx.action)
+        ? ctx.action
+        : inferredAction;
   let body;
   if (req.vendorBody) body = Object.assign({}, req.vendorBody, { model_name: model });
   else {
     body = {};
     if (req.prompt) body.prompt = req.prompt;
-    if (req.image) body.image = req.image;
+    if (firstImage) body.image = firstImage;
     if (req.mode) body.mode = req.mode;
-    if (action === "text_to_video" && req.size !== undefined && req.size !== null && req.size !== "") body.aspect_ratio = aspectRatio(sizeDimensions(req.size), KLING_ASPECT_RATIOS);
+    if (action === "text_to_video" && req.size !== undefined && req.size !== null && req.size !== "")
+      body.aspect_ratio = aspectRatio(sizeDimensions(req.size), KLING_ASPECT_RATIOS);
     Object.assign(body, metadata);
     body.model_name = model;
     body.mode = klingMode(body.mode);
@@ -557,6 +586,12 @@ export function buildSubmitRequest(ctx) {
     if (body.image_tail) body.image_tail = filePlaceholder(body.image_tail);
     if (!body.prompt) delete body.prompt;
     if (!body.image) delete body.image;
+  }
+  if (action === "reference_to_video" && (model !== "kling-v3-omni" || body.image_list !== undefined)) {
+    if (!Array.isArray(body.image_list) || !body.image_list.length || body.image_list.length > referenceLimit)
+      throw new Error("image_list is empty or exceeds the reference image limit");
+    delete body.image;
+    delete body.image_tail;
   }
   return {
     url: urlFor(ctx, action),
@@ -698,13 +733,23 @@ export const protocols = {
       const metadata = Object.assign({}, req.metadata || {});
       if (Object.prototype.hasOwnProperty.call(req, "mode")) metadata.mode = req.mode;
       metadata.mode = klingMode(metadata.mode);
-      if (images.length > 1 && !metadata.image_tail) metadata.image_tail = images[1];
+      if (!KLING4_MODELS.includes(model) && images.length && (images.length > 2 || model === "kling-v3-omni")) {
+        if (!metadata.image_list)
+          metadata.image_list = images.map((image, index) =>
+            model === "kling-v3-omni" ? { image_url: image, type: index === 0 ? "first_frame" : index === 1 ? "end_frame" : undefined } : { image: image }
+          );
+      } else if (images.length > 1 && !metadata.image_tail) metadata.image_tail = images[1];
       const requestBody = { model: model, prompt: prompt, metadata: metadata };
       if (images.length) requestBody.image = images[0];
       if (Object.prototype.hasOwnProperty.call(req, "seconds")) requestBody.duration = req.seconds;
       else if (Object.prototype.hasOwnProperty.call(req, "duration")) requestBody.duration = req.duration;
       if (Object.prototype.hasOwnProperty.call(req, "size")) requestBody.size = req.size;
-      return { kind: "submit", model: model, action: images.length ? "image_to_video" : "text_to_video", requestBody: requestBody };
+      return {
+        kind: "submit",
+        model: model,
+        action: metadata.image_list ? "reference_to_video" : images.length ? "image_to_video" : "text_to_video",
+        requestBody: requestBody,
+      };
     },
     renderEvents: function (ctx, task, previousState) {
       const status = String(task.status || "UNKNOWN").toUpperCase();

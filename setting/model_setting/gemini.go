@@ -40,6 +40,9 @@ var defaultGeminiSettings = GeminiSettings{
 		"gemini-1.0-pro": "v1",
 	},
 	SupportedImagineModels: []string{
+		"nano-banana",
+		"nano-banana-pro",
+		"nano-banana-pro-preview",
 		"gemini-2.0-flash-exp-image-generation",
 		"gemini-2.0-flash-exp",
 		"gemini-3-pro-image-preview",

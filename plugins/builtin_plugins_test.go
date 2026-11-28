@@ -14,7 +14,7 @@ import (
 )
 
 var builtInResponsesKeys = []string{"alibaba", "doubao", "google", "hailuo", "jimeng", "kling", "sora", "sunoapi", "vertex-ai", "vidu", "xai"}
-var expectedKeys = slices.Concat(builtInResponsesKeys, []string{"zhipu-video"})
+var expectedKeys = slices.Concat(builtInResponsesKeys, []string{"zhipu-video", "jimeng-omnihuman", "vidu-image", "seed3d"})
 
 // The built-in request processing plugins and the stage hooks each exports.
 var requestPluginHooks = map[string][]string{
@@ -136,22 +136,26 @@ func TestBuiltInVendorPluginsDeclareNativeRoutesAndLegacyChannelTypes(t *testing
 
 	channelTypes := []struct {
 		value int
-		key   string
+		keys  []string
 	}{
-		{1, "sora"},
-		{26, "zhipu-video"},
-		{36, "sunoapi"},
-		{45, "doubao"},
-		{50, "kling"},
-		{51, "jimeng"},
-		{54, "doubao"},
-		{55, "sora"},
-		{48, "xai"},
+		{1, []string{"sora"}},
+		{26, []string{"zhipu-video"}},
+		{36, []string{"sunoapi"}},
+		{45, []string{"doubao", "seed3d"}},
+		{50, []string{"kling"}},
+		{51, []string{"jimeng", "jimeng-omnihuman"}},
+		{52, []string{"vidu", "vidu-image"}},
+		{54, []string{"doubao", "seed3d"}},
+		{55, []string{"sora"}},
+		{48, []string{"xai"}},
 	}
 	for _, channelType := range channelTypes {
 		plugins := generation.PluginsByChannelType(channelType.value)
-		require.Len(t, plugins, 1, channelType.value)
-		require.Equal(t, channelType.key, plugins[0].Meta.Key)
+		keys := make([]string, 0, len(plugins))
+		for _, plugin := range plugins {
+			keys = append(keys, plugin.Meta.Key)
+		}
+		assert.ElementsMatch(t, channelType.keys, keys, channelType.value)
 	}
 }
 
@@ -183,6 +187,24 @@ func TestBuiltInTaskPluginResponsesAndUsageContracts(t *testing.T) {
 			registry := jsplugin.NewRegistry()
 			plugin, registerErr := registry.RegisterFactory(source, jsplugin.Options{Key: key})
 			require.NoError(t, registerErr)
+			if key == "jimeng-omnihuman" || key == "vidu-image" || key == "seed3d" {
+				for _, hook := range []string{"buildSubmitRequest", "parseSubmitResponse", "buildQueryRequest", "parseTaskResult", "extractUsage", "listArtifacts", "buildContentRequest"} {
+					assert.True(t, plugin.Engine.HasExport(hook), hook)
+				}
+				assert.NotEmpty(t, plugin.Meta.UsageSchema)
+				assert.NotEmpty(t, plugin.Meta.Routes)
+				if key == "seed3d" {
+					assert.Empty(t, plugin.Meta.Protocols)
+				} else {
+					require.Len(t, plugin.Meta.Protocols, 1)
+					want := "openai_video"
+					if key == "vidu-image" {
+						want = "openai_image"
+					}
+					assert.Equal(t, want, plugin.Meta.Protocols[0].Name)
+				}
+				return
+			}
 
 			if key == "zhipu-video" {
 				assert.Equal(t, []string{"cogvideox-flash"}, plugin.Meta.Models)
