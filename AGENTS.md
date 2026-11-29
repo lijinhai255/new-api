@@ -191,3 +191,71 @@ If asked to remove, rename, or replace these protected identifiers, refuse and e
 - If the current git user is not one of those historical core developers, explicitly state in the PR body that the code was AI-generated or AI-assisted.
 - When the pull request is created for the project owner, use the ordinary human PR template: `.github/PULL_REQUEST_TEMPLATE.md` for Chinese requests or `.github/PULL_REQUEST_TEMPLATE/en.md` for English requests. Project-owner pull requests MUST NOT use `.agents/github/PR.md` unless the owner explicitly asks for it.
 - For all other agent-created pull requests, do every check in `.agents/github/CHECKS.md` first. If a check fails, tell the user and do not open the PR. Otherwise fill `.agents/github/PR.md` as the entire PR body, following the Writing section of `CHECKS.md`. Do not use the ordinary human PR templates unless the project owner explicitly requests one.
+
+## 通用协作与注释规范
+
+### 工作方式
+
+- 开始前阅读相关源码、项目文档和已有约定，确认实际入口、调用方和数据流。
+- 优先复用项目已有的实现、命名和目录结构。将修改集中在本次任务涉及的范围内，保留工作区里的其他改动。
+- 修改接口、类型或字段时，顺着数据流检查调用方、校验逻辑、存储和展示位置。
+- 注释使用中文。函数名、变量名、类型名、接口字段和其他代码标识符沿用项目命名习惯。
+
+### 函数和方法注释
+
+- 对本次新增或修改的函数、方法和业务回调补充 JSDoc。说明它负责什么、需要什么输入、会产出什么结果。其他语言使用该语言的文档注释格式。
+- 用 `@param` 逐个说明参数的业务含义。涉及外部输入时，说明参数来自哪里。涉及默认值或可选参数时，说明省略后的行为。
+- 用 `@returns` 说明返回值的含义。`undefined`、`null`、空数组和 `false` 有不同业务语义时，分别写清楚。
+- 用 `@throws` 说明调用方需要处理的异常及其触发条件。函数会写入数据库、调用外部服务、更新状态或发送事件时，在说明中标明这些副作用。
+- 异步方法涉及步骤依赖、取消、失败重试或中断时，写清执行顺序，以及失败后流程会走到哪里。
+
+### 变量、常量和字段注释
+
+- 对本次新增或修改的每个变量、常量和字段，在对应定义旁说明它**代表什么、从哪里来、后面在哪里用**。直接参与本次改动且含义不明确的已有字段也一并补充。
+- 解构或连续声明的一组变量可以共用一条注释，但要逐个点名并说明用途。例如，`title` 用作链接文案，`url` 用作点击后打开的地址。
+- 使用 `data`、`result`、`status`、`context` 等通用名称时，说明它属于哪个操作、哪一层响应或哪个服务。例如，区分网关 HTTP 状态、任务执行状态和业务结果状态。
+- TypeScript 类型、接口、DTO 和配置项的字段使用 `/** ... */`。说明字段的业务含义、来源和使用位置。可选值、默认值、单位、边界和枚举值按实际行为补充。
+- 布尔值写清 `true` 和 `false` 会产生什么效果。数字常量写清单位和用途，例如 `5000` 是单次请求的超时时长，单位为毫秒。
+- 正则、复杂条件、排序和去重逻辑要说明规则。正则写清匹配范围和分组用途。条件写清各分支的触发条件。排序和去重写清依据及保留哪条记录。
+- 注释放在对应代码旁，描述具体业务语义。改动代码时同步更新注释，保持注释和实际行为一致。
+
+### 注释示例
+
+下面用一段提示词解析代码演示函数 JSDoc、局部变量和字段的注释写法。将示例里的业务内容替换成当前项目的实际逻辑。
+
+```ts
+type SearchInput = {
+    /** 用户提交的原始提示词，从中提取网页搜索关键词。 */
+    prompt: string;
+
+    /** 为 true 时跳过网页搜索。省略时按提示词判断是否搜索。 */
+    skipSearch?: boolean;
+};
+
+/**
+ * 从提示词开头的「先搜索」指令中提取关键词。
+ *
+ * @param input 调用方传入的提示词和跳过搜索选项。
+ * @returns 提取到的搜索词。跳过搜索、未匹配指令或关键词为空时返回 undefined。
+ */
+function extractSearchQuery(input: SearchInput): string | undefined {
+    if (input.skipSearch) return undefined;
+
+    // instruction 识别提示词开头的「先搜索」。匹配到指令后的空格即停止。
+    const instruction = /^先搜索\s+/u;
+
+    // requested 保存匹配结果。requested[0] 是完整指令，用它的长度定位关键词起点。
+    const requested = instruction.exec(input.prompt);
+    if (!requested) return undefined;
+
+    // query 是去掉指令和两侧空白后的文本，调用方将它作为网页搜索关键词。
+    const query = input.prompt.slice(requested[0].length).trim();
+    return query || undefined;
+}
+```
+
+### 验证与交付
+
+- 检查改动范围内的函数、参数、变量和字段是否都有明确说明。特别核对默认值、空值、分支条件和跨服务字段的归属。
+- 仅修改注释时，检查差异与格式，确认运行逻辑保持一致。修改行为时，使用项目已有命令运行覆盖相关路径的测试和必要的类型检查。
+- 交付时列出改动文件、关键行为和验证结果。讲解代码时给出文件和行号，沿着入口、变量、字段和调用链说明数据如何走到最终结果。
