@@ -1,0 +1,14 @@
+AGENTS.md
+  h_490cfe78535d7b 194-261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f7561205e2b0da1ce72b885cd917b8baf07ffac0",
+  "prompts": {},
+  "humans": {
+    "h_490cfe78535d7b": {
+      "author": "lijinhai255 <47961590+lijinhai255@users.noreply.github.com>"
+    }
+  }
+}
